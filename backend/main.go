@@ -6,6 +6,7 @@ import (
 
 	"github.com/farhantaufikrahman/meeting-room-booking/backend/config"
 	"github.com/farhantaufikrahman/meeting-room-booking/backend/database"
+	"github.com/farhantaufikrahman/meeting-room-booking/backend/job"
 	"github.com/farhantaufikrahman/meeting-room-booking/backend/router"
 )
 
@@ -34,6 +35,6 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-
+	job.Start(context.Background(), db)
 	log.Fatal(router.New(cfg, db, rdb).Run(":" + cfg.Port))
 }

@@ -175,7 +175,10 @@ func (ctl *BookingController) Create(c *gin.Context) {
 		if err := lockActiveRoom(tx, req.RoomID); err != nil {
 			return err
 		}
-		return tx.Create(&booking).Error
+		if err := tx.Create(&booking).Error; err != nil {
+			return err
+		}
+		return helpers.Notify(tx, booking, model.NotificationBookingCreated)
 	})
 	if err != nil {
 		bookingError(c, "create booking", err)
@@ -216,7 +219,12 @@ func (ctl *BookingController) Update(c *gin.Context) {
 		if !req.StartAt.Equal(booking.StartAt) {
 			changes["reminder_sent_at"] = nil // jadwal berubah, reminder perlu dikirim lagi
 		}
-		return tx.Model(&model.Booking{}).Where("id = ?", id).Updates(changes).Error
+		if err := tx.Model(&model.Booking{}).Where("id = ?", id).Updates(changes).Error; err != nil {
+			return err
+		}
+		booking.Title = req.Title
+		booking.StartAt = req.StartAt
+		return helpers.Notify(tx, booking, model.NotificationBookingUpdated)
 	})
 	if err != nil {
 		bookingError(c, "update booking", err)
@@ -240,7 +248,10 @@ func (ctl *BookingController) Cancel(c *gin.Context) {
 		if booking.Status != model.BookingConfirmed || !booking.EndAt.After(time.Now()) {
 			return errBookingNotCancelable
 		}
-		return tx.Model(&model.Booking{}).Where("id = ?", id).Update("status", model.BookingCancelled).Error
+		if err := tx.Model(&model.Booking{}).Where("id = ?", id).Update("status", model.BookingCancelled).Error; err != nil {
+			return err
+		}
+		return helpers.Notify(tx, booking, model.NotificationBookingCancelled)
 	})
 	if err != nil {
 		bookingError(c, "cancel booking", err)
