@@ -67,6 +67,8 @@ func New(cfg config.Config, db *gorm.DB, rdb *redis.Client) *gin.Engine {
 	protected.GET("/bookings/:id", bookings.Detail)
 	protected.PUT("/bookings/:id", bookings.Update)
 	protected.POST("/bookings/:id/cancel", bookings.Cancel)
+	protected.POST("/recurring-bookings", bookings.CreateRecurring)
+	protected.POST("/recurring-bookings/:series_id/cancel", bookings.CancelRecurring)
 
 	admin := protected.Group("", middleware.RequireRole(model.RoleAdmin))
 	admin.POST("/rooms", rooms.Create)

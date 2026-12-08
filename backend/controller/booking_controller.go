@@ -125,17 +125,21 @@ func bookingError(c *gin.Context, operation string, err error) {
 	}
 }
 
+func checkDuration(c *gin.Context, start, end time.Time) bool {
+	if end.Sub(start) > maxBookingDuration {
+		helpers.Error(c, http.StatusBadRequest, "Some fields are invalid.", gin.H{"end_at": "A booking cannot exceed 8 hours."})
+		return false
+	}
+	return true
+}
+
 func bindBooking(c *gin.Context) (bookingRequest, bool) {
 	var req bookingRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		helpers.ValidationError(c, err)
 		return req, false
 	}
-	if req.EndAt.Sub(req.StartAt) > maxBookingDuration {
-		helpers.Error(c, http.StatusBadRequest, "Some fields are invalid.", gin.H{"end_at": "A booking cannot exceed 8 hours."})
-		return req, false
-	}
-	return req, true
+	return req, checkDuration(c, req.StartAt, req.EndAt)
 }
 
 func (ctl *BookingController) respond(c *gin.Context, status int, message string, id uint) {

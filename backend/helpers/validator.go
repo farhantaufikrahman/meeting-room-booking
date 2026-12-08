@@ -65,6 +65,8 @@ func fieldMessage(fe validator.FieldError) string {
 		return "Must be in the future."
 	case "gtfield":
 		return "Must be later than the start time."
+	case "oneof":
+		return "Must be one of: " + strings.ReplaceAll(fe.Param(), " ", ", ") + "."
 	default:
 		return "This value is invalid."
 	}
