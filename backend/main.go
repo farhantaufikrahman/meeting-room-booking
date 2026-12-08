@@ -21,6 +21,16 @@ func main() {
 		log.Fatal(err)
 	}
 
+	if err := database.Migrate(db); err != nil {
+		log.Fatal(err)
+	}
+
+	if cfg.SeedData {
+		if err := database.Seed(db); err != nil {
+			log.Fatal(err)
+		}
+	}
+
 	rdb, err := database.NewRedis(context.Background(), cfg.RedisAddr)
 	if err != nil {
 		log.Fatal(err)
