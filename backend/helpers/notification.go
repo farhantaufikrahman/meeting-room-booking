@@ -30,7 +30,9 @@ func notificationMessage(b model.Booking, notificationType string) string {
 	case model.NotificationBookingCancelled:
 		return fmt.Sprintf("Your booking \"%s\" on %s has been cancelled.", b.Title, when)
 	case model.NotificationBookingReminder:
-		return fmt.Sprintf("Reminder: \"%s\" starts on %s.", b.Title, when)
+		return fmt.Sprintf("Reminder: \"%s\" starts on %s. Please check in within 15 minutes of the start time to keep the room.", b.Title, when)
+	case model.NotificationBookingReleased:
+		return fmt.Sprintf("Your booking \"%s\" on %s was released because no one checked in.", b.Title, when)
 	case model.NotificationSeriesCreated:
 		return fmt.Sprintf("Your recurring booking \"%s\" is confirmed, starting on %s.", b.Title, when)
 	case model.NotificationSeriesCancelled:
