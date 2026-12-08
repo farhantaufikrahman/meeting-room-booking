@@ -1,0 +1,18 @@
+$kind: collection
+description: Jalankan berurutan dari atas. Login menyimpan token otomatis ke admin_token dan user_token.
+variables:
+  base_url: http://localhost:8080
+  admin_token: ""
+  user_token: ""
+  new_email: ""
+scripts:
+  - type: http:afterResponse
+    code: |-
+      pm.test('format respons konsisten', () => {
+          const body = pm.response.json();
+          const ok = pm.response.code < 400;
+          pm.expect(body.success).to.eql(ok);
+          pm.expect(body.message).to.be.a('string');
+          pm.expect(body).to.have.property(ok ? 'data' : 'errors');
+      });
+    language: text/javascript

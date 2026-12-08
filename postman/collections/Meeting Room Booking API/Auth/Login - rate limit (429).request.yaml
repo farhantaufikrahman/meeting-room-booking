@@ -1,0 +1,31 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "admin@example.com",
+      "password": "password123"
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      // Habiskan kuota 5 login per menit, lalu request utama harus ditolak.
+      function attempt(left) {
+          if (left === 0) return;
+          pm.sendRequest({
+              url: pm.collectionVariables.get('base_url') + '/api/v1/auth/login',
+              method: 'POST',
+              header: { 'Content-Type': 'application/json' },
+              body: { mode: 'raw', raw: JSON.stringify({ email: 'admin@example.com', password: 'salah' }) }
+          }, () => attempt(left - 1));
+      }
+      attempt(5);
+    language: text/javascript
+  - type: afterResponse
+    code: pm.test('status 429', () => pm.response.to.have.status(429));
+    language: text/javascript
+order: 13000

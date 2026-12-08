@@ -42,7 +42,8 @@ func New(cfg config.Config, db *gorm.DB, rdb *redis.Client) *gin.Engine {
 	auth := controller.NewAuthController(db, cfg.JWTSecret)
 
 	api := r.Group("/api/v1")
-	api.POST("/auth/login", middleware.LoginRateLimit(rdb, 5, time.Minute), auth.Login)
+	api.POST("/auth/register", middleware.RateLimit(rdb, "register", 5, time.Minute), auth.Register)
+	api.POST("/auth/login", middleware.RateLimit(rdb, "login", 5, time.Minute), auth.Login)
 
 	protected := api.Group("", middleware.RequireAuth(cfg.JWTSecret))
 	protected.GET("/auth/me", auth.Me)
