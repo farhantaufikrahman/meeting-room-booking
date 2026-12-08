@@ -8,6 +8,7 @@ services:
       DATABASE_URL: postgres://booking:booking@postgres:5432/booking?sslmode=disable
       REDIS_ADDR: redis:6379
       SEED_DATA: "true"
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret}
     depends_on:
       postgres:
         condition: service_healthy
