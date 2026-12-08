@@ -34,7 +34,7 @@ func NewAuthController(db *gorm.DB, rdb *redis.Client, jwtSecret string) *AuthCo
 }
 
 type registerRequest struct {
-	Name     string `json:"name" binding:"required,max=100"`
+	Name     string `json:"name" binding:"required,cleantext,max=100"`
 	Email    string `json:"email" binding:"required,email"`
 	Password string `json:"password" binding:"required,min=8,max=72"`
 }
