@@ -3,6 +3,7 @@ package middleware
 import (
 	"log"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/farhantaufikrahman/meeting-room-booking/backend/helpers"
@@ -26,7 +27,8 @@ func RateLimit(rdb *redis.Client, name string, limit int64, window time.Duration
 		}
 
 		if count.Val() > limit {
-			helpers.Error(c, http.StatusTooManyRequests, "too many attempts, try again later", nil)
+			c.Header("Retry-After", strconv.Itoa(int(window.Seconds())))
+			helpers.Error(c, http.StatusTooManyRequests, "Too many attempts. Please try again later.", nil)
 			return
 		}
 		c.Next()

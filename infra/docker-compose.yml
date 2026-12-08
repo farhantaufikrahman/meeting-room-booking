@@ -9,6 +9,7 @@ services:
       REDIS_ADDR: redis:6379
       SEED_DATA: "true"
       JWT_SECRET: ${JWT_SECRET:-dev-only-secret}
+      GIN_MODE: release
     depends_on:
       postgres:
         condition: service_healthy

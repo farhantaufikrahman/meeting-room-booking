@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"reflect"
+	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -26,22 +27,54 @@ func SetupValidator() {
 }
 
 func ValidationError(c *gin.Context, err error) {
+	var tooLarge *http.MaxBytesError
+	if errors.As(err, &tooLarge) {
+		Error(c, http.StatusRequestEntityTooLarge, "The request body is too large.", nil)
+		return
+	}
+
 	var fieldErrors validator.ValidationErrors
 	if !errors.As(err, &fieldErrors) {
-		Error(c, http.StatusBadRequest, "invalid request format", nil)
+		Error(c, http.StatusBadRequest, "The request is malformed or contains invalid values.", nil)
 		return
 	}
 
 	details := make(map[string]string, len(fieldErrors))
 	for _, fe := range fieldErrors {
-		switch fe.Tag() {
-		case "required":
-			details[fe.Field()] = "is required"
-		case "email":
-			details[fe.Field()] = "must be a valid email"
-		default:
-			details[fe.Field()] = strings.TrimSpace("must satisfy: " + fe.Tag() + " " + fe.Param())
-		}
+		details[fe.Field()] = fieldMessage(fe)
 	}
-	Error(c, http.StatusBadRequest, "validation failed", details)
+	Error(c, http.StatusBadRequest, "Some fields are invalid.", details)
+}
+
+func fieldMessage(fe validator.FieldError) string {
+	unit := ""
+	if fe.Kind() == reflect.String {
+		unit = " characters"
+	}
+
+	switch fe.Tag() {
+	case "required":
+		return "This field is required."
+	case "email":
+		return "Must be a valid email address."
+	case "min":
+		return "Must be at least " + fe.Param() + unit + "."
+	case "max":
+		return "Must be at most " + fe.Param() + unit + "."
+	case "gt":
+		return "Must be in the future."
+	case "gtfield":
+		return "Must be later than the start time."
+	default:
+		return "This value is invalid."
+	}
+}
+
+func ParamID(c *gin.Context, name string) (uint, bool) {
+	id, err := strconv.ParseUint(c.Param(name), 10, 63)
+	if err != nil || id == 0 {
+		Error(c, http.StatusBadRequest, "The provided ID is invalid.", nil)
+		return 0, false
+	}
+	return uint(id), true
 }

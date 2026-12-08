@@ -1,0 +1,24 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/rooms"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "{{room_name}}",
+      "location": "Lantai 4",
+      "capacity": 10
+    }
+scripts:
+  - type: beforeRequest
+    code: pm.collectionVariables.set('room_name', 'Test Room ' + Date.now());
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('status 201', () => pm.response.to.have.status(201));
+      const body = pm.response.json();
+      if (body.data) pm.collectionVariables.set('room_id', body.data.id);
+    language: text/javascript
+order: 4000

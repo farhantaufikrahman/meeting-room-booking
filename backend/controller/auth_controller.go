@@ -2,7 +2,6 @@ package controller
 
 import (
 	"errors"
-	"log"
 	"net/http"
 	"strings"
 
@@ -17,10 +16,19 @@ import (
 type AuthController struct {
 	db        *gorm.DB
 	jwtSecret string
+	dummyHash []byte
 }
 
 func NewAuthController(db *gorm.DB, jwtSecret string) *AuthController {
-	return &AuthController{db: db, jwtSecret: jwtSecret}
+	// Dipakai saat email tidak ditemukan, agar waktu respons login tetap sama.
+	dummyHash, _ := bcrypt.GenerateFromPassword([]byte("dummy-password"), bcrypt.DefaultCost)
+	return &AuthController{db: db, jwtSecret: jwtSecret, dummyHash: dummyHash}
+}
+
+type registerRequest struct {
+	Name     string `json:"name" binding:"required,max=100"`
+	Email    string `json:"email" binding:"required,email"`
+	Password string `json:"password" binding:"required,min=8,max=72"`
 }
 
 type loginRequest struct {
@@ -28,60 +36,15 @@ type loginRequest struct {
 	Password string `json:"password" binding:"required"`
 }
 
-func (ctl *AuthController) Login(c *gin.Context) {
-	var req loginRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		helpers.ValidationError(c, err)
-		return
-	}
-
-	var user model.User
-	err := ctl.db.WithContext(c.Request.Context()).Where("email = ?", strings.ToLower(req.Email)).First(&user).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		helpers.Error(c, http.StatusUnauthorized, "invalid email or password", nil)
-		return
-	}
-	if err != nil {
-		log.Printf("login: find user: %v", err)
-		helpers.Error(c, http.StatusInternalServerError, "internal server error", nil)
-		return
-	}
-
-	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {
-		helpers.Error(c, http.StatusUnauthorized, "invalid email or password", nil)
-		return
-	}
-
-	token, err := helpers.GenerateToken(ctl.jwtSecret, user.ID, user.Role)
-	if err != nil {
-		log.Printf("login: generate token: %v", err)
-		helpers.Error(c, http.StatusInternalServerError, "internal server error", nil)
-		return
-	}
-
-	helpers.Success(c, http.StatusOK, "login success", gin.H{"token": token, "user": user})
+type userResponse struct {
+	ID    uint   `json:"id"`
+	Name  string `json:"name"`
+	Email string `json:"email"`
+	Role  string `json:"role"`
 }
 
-func (ctl *AuthController) Me(c *gin.Context) {
-	var user model.User
-	err := ctl.db.WithContext(c.Request.Context()).First(&user, c.GetUint(middleware.ContextUserID)).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		helpers.Error(c, http.StatusUnauthorized, "user no longer exists", nil)
-		return
-	}
-	if err != nil {
-		log.Printf("me: find user: %v", err)
-		helpers.Error(c, http.StatusInternalServerError, "internal server error", nil)
-		return
-	}
-
-	helpers.Success(c, http.StatusOK, "ok", user)
-}
-
-type registerRequest struct {
-	Name     string `json:"name" binding:"required,max=100"`
-	Email    string `json:"email" binding:"required,email"`
-	Password string `json:"password" binding:"required,min=8,max=72"`
+func toUserResponse(u model.User) userResponse {
+	return userResponse{ID: u.ID, Name: u.Name, Email: u.Email, Role: u.Role}
 }
 
 func (ctl *AuthController) Register(c *gin.Context) {
@@ -93,12 +56,11 @@ func (ctl *AuthController) Register(c *gin.Context) {
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 	if errors.Is(err, bcrypt.ErrPasswordTooLong) {
-		helpers.Error(c, http.StatusBadRequest, "validation failed", gin.H{"password": "is too long"})
+		helpers.Error(c, http.StatusBadRequest, "Some fields are invalid.", gin.H{"password": "This password is too long."})
 		return
 	}
 	if err != nil {
-		log.Printf("register: hash password: %v", err)
-		helpers.Error(c, http.StatusInternalServerError, "internal server error", nil)
+		helpers.InternalError(c, "register: hash password", err)
 		return
 	}
 
@@ -111,14 +73,65 @@ func (ctl *AuthController) Register(c *gin.Context) {
 
 	err = ctl.db.WithContext(c.Request.Context()).Create(&user).Error
 	if errors.Is(err, gorm.ErrDuplicatedKey) {
-		helpers.Error(c, http.StatusConflict, "email already registered", nil)
+		helpers.Error(c, http.StatusConflict, "An account with this email already exists.", nil)
 		return
 	}
 	if err != nil {
-		log.Printf("register: create user: %v", err)
-		helpers.Error(c, http.StatusInternalServerError, "internal server error", nil)
+		helpers.InternalError(c, "register: create user", err)
 		return
 	}
 
-	helpers.Success(c, http.StatusCreated, "register success", user)
+	helpers.Success(c, http.StatusCreated, "Account created successfully.", toUserResponse(user))
+}
+
+func (ctl *AuthController) Login(c *gin.Context) {
+	var req loginRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		helpers.ValidationError(c, err)
+		return
+	}
+
+	var user model.User
+	err := ctl.db.WithContext(c.Request.Context()).Where("email = ?", strings.ToLower(req.Email)).First(&user).Error
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		helpers.InternalError(c, "login: find user", err)
+		return
+	}
+
+	found := err == nil
+	hash := ctl.dummyHash
+	if found {
+		hash = []byte(user.PasswordHash)
+	}
+
+	passwordErr := bcrypt.CompareHashAndPassword(hash, []byte(req.Password))
+	if !found || passwordErr != nil {
+		helpers.Error(c, http.StatusUnauthorized, "Invalid email or password.", nil)
+		return
+	}
+
+	token, err := helpers.GenerateToken(ctl.jwtSecret, user.ID, user.Role)
+	if err != nil {
+		helpers.InternalError(c, "login: generate token", err)
+		return
+	}
+
+	helpers.Success(c, http.StatusOK, "Login successful.", gin.H{"token": token, "user": toUserResponse(user)})
+}
+
+func (ctl *AuthController) Me(c *gin.Context) {
+	var user model.User
+	err := ctl.db.WithContext(c.Request.Context()).
+		Where("id = ?", c.GetUint(middleware.ContextUserID)).
+		First(&user).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		helpers.Unauthorized(c)
+		return
+	}
+	if err != nil {
+		helpers.InternalError(c, "me: find user", err)
+		return
+	}
+
+	helpers.Success(c, http.StatusOK, "Profile retrieved successfully.", toUserResponse(user))
 }
