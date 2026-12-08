@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "bukan-email",
+      "password": "password123"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 400', () => pm.response.to.have.status(400));
+      pm.test('errors.email terisi', () => pm.expect(pm.response.json().errors).to.have.property('email'));
+    language: text/javascript
+order: 7000

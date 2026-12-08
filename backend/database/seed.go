@@ -23,9 +23,9 @@ func Seed(db *gorm.DB) error {
 	}
 
 	users := []model.User{
-		{Name: "Admin", Email: "admin@example.com", PasswordHash: string(hash), Role: model.RoleAdmin},
-		{Name: "Budi", Email: "budi@example.com", PasswordHash: string(hash), Role: model.RoleUser},
-		{Name: "Siti", Email: "siti@example.com", PasswordHash: string(hash), Role: model.RoleUser},
+		{Name: "Admin", Email: "Admin@mail.com", PasswordHash: string(hash), Role: model.RoleAdmin},
+		{Name: "Farhan", Email: "Farhan@mail.com", PasswordHash: string(hash), Role: model.RoleUser},
+		{Name: "Rahman", Email: "Rahman@mail.com", PasswordHash: string(hash), Role: model.RoleUser},
 	}
 	rooms := []model.Room{
 		{Name: "Merapi", Location: "Lantai 1", Capacity: 4, IsActive: true},

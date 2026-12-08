@@ -12,6 +12,7 @@ type Config struct {
 	DatabaseURL string
 	RedisAddr   string
 	SeedData    bool
+	JWTSecret   string
 }
 
 func Load() (Config, error) {
@@ -23,12 +24,13 @@ func Load() (Config, error) {
 		DatabaseURL: os.Getenv("DATABASE_URL"),
 		RedisAddr:   os.Getenv("REDIS_ADDR"),
 		SeedData:    os.Getenv("SEED_DATA") == "true",
+		JWTSecret:   os.Getenv("JWT_SECRET"),
 	}
 	if cfg.Port == "" {
 		cfg.Port = "8080"
 	}
-	if cfg.DatabaseURL == "" || cfg.RedisAddr == "" {
-		return Config{}, errors.New("DATABASE_URL and REDIS_ADDR are required")
+	if cfg.DatabaseURL == "" || cfg.RedisAddr == "" || cfg.JWTSecret == "" {
+		return Config{}, errors.New("DATABASE_URL, REDIS_ADDR and JWT_SECRET are required")
 	}
 	return cfg, nil
 }
