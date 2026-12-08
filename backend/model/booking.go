@@ -27,3 +27,13 @@ type Booking struct {
 	Room           Room
 	User           User
 }
+
+const CheckInWindow = 15 * time.Minute
+
+func (b Booking) CheckInDeadline() time.Time {
+	deadline := b.StartAt.Add(CheckInWindow)
+	if b.EndAt.Before(deadline) {
+		return b.EndAt
+	}
+	return deadline
+}

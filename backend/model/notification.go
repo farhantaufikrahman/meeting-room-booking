@@ -9,6 +9,7 @@ const (
 	NotificationBookingReminder  = "booking_reminder"
 	NotificationSeriesCreated    = "series_created"
 	NotificationSeriesCancelled  = "series_cancelled"
+	NotificationBookingReleased  = "booking_released"
 )
 
 type Notification struct {

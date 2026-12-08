@@ -16,9 +16,7 @@ func Start(ctx context.Context, db *gorm.DB) {
 		defer ticker.Stop()
 
 		for {
-			if err := SendReminders(ctx, db, time.Now()); err != nil {
-				log.Printf("send reminders: %v", err)
-			}
+			runAll(ctx, db)
 
 			select {
 			case <-ctx.Done():
@@ -27,4 +25,14 @@ func Start(ctx context.Context, db *gorm.DB) {
 			}
 		}
 	}()
+}
+
+func runAll(ctx context.Context, db *gorm.DB) {
+	now := time.Now()
+	if err := SendReminders(ctx, db, now); err != nil {
+		log.Printf("send reminders: %v", err)
+	}
+	if err := ReleaseUnused(ctx, db, now); err != nil {
+		log.Printf("release unused bookings: %v", err)
+	}
 }
