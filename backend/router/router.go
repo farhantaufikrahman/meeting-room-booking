@@ -50,6 +50,7 @@ func New(cfg config.Config, db *gorm.DB, rdb *redis.Client) *gin.Engine {
 
 	auth := controller.NewAuthController(db, cfg.JWTSecret)
 	rooms := controller.NewRoomController(db)
+	bookings := controller.NewBookingController(db)
 
 	api := r.Group("/api/v1")
 	api.POST("/auth/register", middleware.RateLimit(rdb, "register", 5, time.Minute), auth.Register)
@@ -60,6 +61,12 @@ func New(cfg config.Config, db *gorm.DB, rdb *redis.Client) *gin.Engine {
 	protected.GET("/rooms", rooms.List)
 	protected.GET("/rooms/available", rooms.Available)
 	protected.GET("/rooms/:id", rooms.Detail)
+	protected.POST("/bookings", bookings.Create)
+	protected.GET("/bookings", bookings.List)
+	protected.GET("/bookings/history", bookings.History)
+	protected.GET("/bookings/:id", bookings.Detail)
+	protected.PUT("/bookings/:id", bookings.Update)
+	protected.POST("/bookings/:id/cancel", bookings.Cancel)
 
 	admin := protected.Group("", middleware.RequireRole(model.RoleAdmin))
 	admin.POST("/rooms", rooms.Create)
