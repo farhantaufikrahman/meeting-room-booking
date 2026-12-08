@@ -24,4 +24,6 @@ type Booking struct {
 	ReminderSentAt *time.Time
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+	Room           Room
+	User           User
 }
