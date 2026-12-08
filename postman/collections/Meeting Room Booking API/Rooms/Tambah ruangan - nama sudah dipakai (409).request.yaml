@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/rooms"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "{{room_name}}",
+      "location": "Lantai 4",
+      "capacity": 10
+    }
+scripts:
+  - type: afterResponse
+    code: pm.test('status 409', () => pm.response.to.have.status(409));
+    language: text/javascript
+order: 5000

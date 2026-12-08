@@ -1,0 +1,22 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "admin@example.com",
+      "password": "password123"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('role admin', () => pm.expect(body.data.user.role).to.eql('admin'));
+      pm.test('password_hash tidak bocor', () => pm.expect(pm.response.text()).to.not.include('password_hash'));
+      if (body.data && body.data.token) pm.collectionVariables.set('admin_token', body.data.token);
+    language: text/javascript
+order: 5000

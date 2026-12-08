@@ -1,6 +1,8 @@
 package router
 
 import (
+	"fmt"
+	"log"
 	"net/http"
 	"time"
 
@@ -8,6 +10,7 @@ import (
 	"github.com/farhantaufikrahman/meeting-room-booking/backend/controller"
 	"github.com/farhantaufikrahman/meeting-room-booking/backend/helpers"
 	"github.com/farhantaufikrahman/meeting-room-booking/backend/middleware"
+	"github.com/farhantaufikrahman/meeting-room-booking/backend/model"
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
@@ -17,29 +20,36 @@ func New(cfg config.Config, db *gorm.DB, rdb *redis.Client) *gin.Engine {
 	helpers.SetupValidator()
 
 	r := gin.New()
-	r.Use(gin.Logger(), gin.CustomRecovery(func(c *gin.Context, _ any) {
-		helpers.Error(c, http.StatusInternalServerError, "internal server error", nil)
-	}))
+	r.Use(
+		gin.Logger(),
+		middleware.Security(),
+		gin.CustomRecovery(func(c *gin.Context, recovered any) {
+			helpers.InternalError(c, "panic", fmt.Errorf("%v", recovered))
+		}),
+	)
+	// Abaikan header X-Forwarded-For agar IP untuk rate limit tidak bisa dipalsukan.
 	_ = r.SetTrustedProxies(nil)
 
 	r.NoRoute(func(c *gin.Context) {
-		helpers.Error(c, http.StatusNotFound, "route not found", nil)
+		helpers.Error(c, http.StatusNotFound, "The requested resource was not found.", nil)
 	})
 
 	r.GET("/health", func(c *gin.Context) {
 		ctx := c.Request.Context()
-		if err := db.WithContext(ctx).Exec("SELECT 1").Error; err != nil {
-			helpers.Error(c, http.StatusServiceUnavailable, "postgres unavailable", nil)
+		err := db.WithContext(ctx).Exec("SELECT 1").Error
+		if err == nil {
+			err = rdb.Ping(ctx).Err()
+		}
+		if err != nil {
+			log.Printf("health check: %v", err)
+			helpers.Error(c, http.StatusServiceUnavailable, "Service is temporarily unavailable.", nil)
 			return
 		}
-		if err := rdb.Ping(ctx).Err(); err != nil {
-			helpers.Error(c, http.StatusServiceUnavailable, "redis unavailable", nil)
-			return
-		}
-		helpers.Success(c, http.StatusOK, "ok", nil)
+		helpers.Success(c, http.StatusOK, "Service is healthy.", nil)
 	})
 
 	auth := controller.NewAuthController(db, cfg.JWTSecret)
+	rooms := controller.NewRoomController(db)
 
 	api := r.Group("/api/v1")
 	api.POST("/auth/register", middleware.RateLimit(rdb, "register", 5, time.Minute), auth.Register)
@@ -47,6 +57,14 @@ func New(cfg config.Config, db *gorm.DB, rdb *redis.Client) *gin.Engine {
 
 	protected := api.Group("", middleware.RequireAuth(cfg.JWTSecret))
 	protected.GET("/auth/me", auth.Me)
+	protected.GET("/rooms", rooms.List)
+	protected.GET("/rooms/available", rooms.Available)
+	protected.GET("/rooms/:id", rooms.Detail)
+
+	admin := protected.Group("", middleware.RequireRole(model.RoleAdmin))
+	admin.POST("/rooms", rooms.Create)
+	admin.PUT("/rooms/:id", rooms.Update)
+	admin.DELETE("/rooms/:id", rooms.Deactivate)
 
 	return r
 }
