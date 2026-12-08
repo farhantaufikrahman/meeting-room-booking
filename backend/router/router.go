@@ -51,6 +51,7 @@ func New(cfg config.Config, db *gorm.DB, rdb *redis.Client) *gin.Engine {
 	auth := controller.NewAuthController(db, cfg.JWTSecret)
 	rooms := controller.NewRoomController(db)
 	bookings := controller.NewBookingController(db)
+	notifications := controller.NewNotificationController(db)
 
 	api := r.Group("/api/v1")
 	api.POST("/auth/register", middleware.RateLimit(rdb, "register", 5, time.Minute), auth.Register)
@@ -69,7 +70,8 @@ func New(cfg config.Config, db *gorm.DB, rdb *redis.Client) *gin.Engine {
 	protected.POST("/bookings/:id/cancel", bookings.Cancel)
 	protected.POST("/recurring-bookings", bookings.CreateRecurring)
 	protected.POST("/recurring-bookings/:series_id/cancel", bookings.CancelRecurring)
-
+	protected.GET("/notifications", notifications.List)
+	protected.POST("/notifications/:id/read", notifications.MarkAsRead)
 	admin := protected.Group("", middleware.RequireRole(model.RoleAdmin))
 	admin.POST("/rooms", rooms.Create)
 	admin.PUT("/rooms/:id", rooms.Update)

@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 const frequencyWeekly = "weekly"
@@ -63,7 +64,10 @@ func (ctl *BookingController) CreateRecurring(c *gin.Context) {
 		if err := lockActiveRoom(tx, req.RoomID); err != nil {
 			return err
 		}
-		return tx.Create(&bookings).Error
+		if err := tx.Create(&bookings).Error; err != nil {
+			return err
+		}
+		return helpers.Notify(tx, bookings[0], model.NotificationSeriesCreated)
 	})
 	if isDoubleBooking(err) {
 		helpers.Error(c, http.StatusConflict, "One or more dates in this series are already booked. No bookings were created.", nil)
@@ -101,21 +105,38 @@ func (ctl *BookingController) CancelRecurring(c *gin.Context) {
 		return
 	}
 
-	result := ctl.db.WithContext(c.Request.Context()).
-		Model(&model.Booking{}).
-		Scopes(ownedBy(c)).
-		Where("series_id = ? AND status = ? AND start_at > ?", seriesID.String(), model.BookingConfirmed, time.Now()).
-		Update("status", model.BookingCancelled)
-	if result.Error != nil {
-		helpers.InternalError(c, "cancel recurring bookings", result.Error)
+	var bookings []model.Booking
+	err = ctl.db.WithContext(c.Request.Context()).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Scopes(ownedBy(c)).
+			Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("series_id = ? AND status = ? AND start_at > ?", seriesID.String(), model.BookingConfirmed, time.Now()).
+			Order("start_at").
+			Find(&bookings).Error; err != nil {
+			return err
+		}
+		if len(bookings) == 0 {
+			return nil
+		}
+
+		ids := make([]uint, 0, len(bookings))
+		for _, b := range bookings {
+			ids = append(ids, b.ID)
+		}
+		if err := tx.Model(&model.Booking{}).Where("id IN ?", ids).Update("status", model.BookingCancelled).Error; err != nil {
+			return err
+		}
+		return helpers.Notify(tx, bookings[0], model.NotificationSeriesCancelled)
+	})
+	if err != nil {
+		helpers.InternalError(c, "cancel recurring bookings", err)
 		return
 	}
-	if result.RowsAffected == 0 {
+	if len(bookings) == 0 {
 		helpers.Error(c, http.StatusNotFound, "No upcoming bookings were found in this series.", nil)
 		return
 	}
 
 	helpers.Success(c, http.StatusOK, "Upcoming bookings in this series were cancelled successfully.", gin.H{
-		"cancelled_count": result.RowsAffected,
+		"cancelled_count": len(bookings),
 	})
 }
