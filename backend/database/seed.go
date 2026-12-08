@@ -23,14 +23,23 @@ func Seed(db *gorm.DB) error {
 	}
 
 	users := []model.User{
-		{Name: "Admin", Email: "Admin@mail.com", PasswordHash: string(hash), Role: model.RoleAdmin},
-		{Name: "Farhan", Email: "Farhan@mail.com", PasswordHash: string(hash), Role: model.RoleUser},
-		{Name: "Rahman", Email: "Rahman@mail.com", PasswordHash: string(hash), Role: model.RoleUser},
+		{Name: "Admin", Email: "admin@mail.com", PasswordHash: string(hash), Role: model.RoleAdmin},
+		{Name: "Farhan", Email: "farhan@mail.com", PasswordHash: string(hash), Role: model.RoleUser},
+		{Name: "Rahman", Email: "rahman@mail.com", PasswordHash: string(hash), Role: model.RoleUser},
 	}
 	rooms := []model.Room{
-		{Name: "Merapi", Location: "Lantai 1", Capacity: 4, IsActive: true},
-		{Name: "Semeru", Location: "Lantai 2", Capacity: 8, IsActive: true},
-		{Name: "Rinjani", Location: "Lantai 3", Capacity: 20, IsActive: true},
+		{Name: "Jupiter", Location: "Lantai 1", Capacity: 100, IsActive: true},
+		{Name: "Saturn", Location: "Lantai 1", Capacity: 90, IsActive: true},
+		{Name: "Uranus", Location: "Lantai 2", Capacity: 70, IsActive: true},
+		{Name: "Neptune", Location: "Lantai 2", Capacity: 60, IsActive: true},
+		{Name: "Earth", Location: "Lantai 3", Capacity: 45, IsActive: true},
+		{Name: "Venus", Location: "Lantai 3", Capacity: 40, IsActive: true},
+		{Name: "Mars", Location: "Lantai 3", Capacity: 30, IsActive: true},
+		{Name: "Mercury", Location: "Lantai 3", Capacity: 25, IsActive: true},
+		{Name: "Pluto", Location: "Lantai 4", Capacity: 20, IsActive: true},
+		{Name: "Eris", Location: "Lantai 4", Capacity: 15, IsActive: true},
+		{Name: "Haumea", Location: "Lantai 4", Capacity: 10, IsActive: true},
+		{Name: "Ceres", Location: "Lantai 4", Capacity: 5, IsActive: true},
 	}
 
 	return db.Transaction(func(tx *gorm.DB) error {

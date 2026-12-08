@@ -27,8 +27,10 @@ func New(cfg config.Config, db *gorm.DB, rdb *redis.Client) *gin.Engine {
 			helpers.InternalError(c, "panic", fmt.Errorf("%v", recovered))
 		}),
 	)
-	// Abaikan header X-Forwarded-For agar IP untuk rate limit tidak bisa dipalsukan.
-	_ = r.SetTrustedProxies(nil)
+	// Header X-Forwarded-For hanya dipercaya dari proxy terdaftar, agar IP tidak bisa dipalsukan.
+	if err := r.SetTrustedProxies(cfg.TrustedProxies); err != nil {
+		log.Fatalf("set trusted proxies: %v", err)
+	}
 
 	r.NoRoute(func(c *gin.Context) {
 		helpers.Error(c, http.StatusNotFound, "The requested resource was not found.", nil)
@@ -48,15 +50,14 @@ func New(cfg config.Config, db *gorm.DB, rdb *redis.Client) *gin.Engine {
 		helpers.Success(c, http.StatusOK, "Service is healthy.", nil)
 	})
 
-	auth := controller.NewAuthController(db, cfg.JWTSecret)
+	auth := controller.NewAuthController(db, rdb, cfg.JWTSecret)
 	rooms := controller.NewRoomController(db)
 	bookings := controller.NewBookingController(db)
 	notifications := controller.NewNotificationController(db)
 
 	api := r.Group("/api/v1")
-	api.POST("/auth/register", middleware.RateLimit(rdb, "register", 5, time.Minute), auth.Register)
-	api.POST("/auth/login", middleware.RateLimit(rdb, "login", 5, time.Minute), auth.Login)
-
+	api.POST("/auth/register", middleware.RateLimit(rdb, "register", 20, time.Minute), auth.Register)
+	api.POST("/auth/login", middleware.RateLimit(rdb, "login", 30, time.Minute), auth.Login)
 	protected := api.Group("", middleware.RequireAuth(cfg.JWTSecret))
 	protected.GET("/auth/me", auth.Me)
 	protected.GET("/rooms", rooms.List)
@@ -77,6 +78,8 @@ func New(cfg config.Config, db *gorm.DB, rdb *redis.Client) *gin.Engine {
 	admin.POST("/rooms", rooms.Create)
 	admin.PUT("/rooms/:id", rooms.Update)
 	admin.DELETE("/rooms/:id", rooms.Deactivate)
+	admin.GET("/rooms/inactive", rooms.ListInactive)
+	admin.POST("/rooms/:id/activate", rooms.Activate)
 
 	return r
 }

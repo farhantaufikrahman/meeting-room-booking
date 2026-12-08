@@ -4,25 +4,33 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/farhantaufikrahman/meeting-room-booking/backend/helpers"
 	"github.com/farhantaufikrahman/meeting-room-booking/backend/middleware"
 	"github.com/farhantaufikrahman/meeting-room-booking/backend/model"
 	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
 
+const (
+	loginAttemptLimit  = 5
+	loginAttemptWindow = time.Minute
+)
+
 type AuthController struct {
 	db        *gorm.DB
+	rdb       *redis.Client
 	jwtSecret string
 	dummyHash []byte
 }
 
-func NewAuthController(db *gorm.DB, jwtSecret string) *AuthController {
+func NewAuthController(db *gorm.DB, rdb *redis.Client, jwtSecret string) *AuthController {
 	// Dipakai saat email tidak ditemukan, agar waktu respons login tetap sama.
 	dummyHash, _ := bcrypt.GenerateFromPassword([]byte("dummy-password"), bcrypt.DefaultCost)
-	return &AuthController{db: db, jwtSecret: jwtSecret, dummyHash: dummyHash}
+	return &AuthController{db: db, rdb: rdb, jwtSecret: jwtSecret, dummyHash: dummyHash}
 }
 
 type registerRequest struct {
@@ -91,8 +99,15 @@ func (ctl *AuthController) Login(c *gin.Context) {
 		return
 	}
 
+	email := strings.ToLower(req.Email)
+	key := "rate:login-account:" + c.ClientIP() + ":" + email
+	if !helpers.Allow(c.Request.Context(), ctl.rdb, key, loginAttemptLimit, loginAttemptWindow) {
+		helpers.TooManyRequests(c, loginAttemptWindow)
+		return
+	}
+
 	var user model.User
-	err := ctl.db.WithContext(c.Request.Context()).Where("email = ?", strings.ToLower(req.Email)).First(&user).Error
+	err := ctl.db.WithContext(c.Request.Context()).Where("email = ?", email).First(&user).Error
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		helpers.InternalError(c, "login: find user", err)
 		return

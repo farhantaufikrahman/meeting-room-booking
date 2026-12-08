@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/farhantaufikrahman/meeting-room-booking/backend/database"
+	"github.com/farhantaufikrahman/meeting-room-booking/backend/helpers"
 	"github.com/farhantaufikrahman/meeting-room-booking/backend/middleware"
 	"github.com/farhantaufikrahman/meeting-room-booking/backend/model"
 	"github.com/gin-gonic/gin"
@@ -41,6 +42,7 @@ func TestCreateBooking_ConcurrentRequests(t *testing.T) {
 	}
 
 	gin.SetMode(gin.TestMode)
+	helpers.SetupValidator()
 	r := gin.New()
 	r.Use(func(c *gin.Context) {
 		c.Set(middleware.ContextUserID, user.ID)
@@ -72,5 +74,40 @@ func TestCreateBooking_ConcurrentRequests(t *testing.T) {
 	}
 	if count[http.StatusCreated] != 1 || count[http.StatusConflict] != attempts-1 {
 		t.Errorf("got %v, want 1x201 and %dx409", count, attempts-1)
+	}
+}
+
+func TestCancelChanges(t *testing.T) {
+	now := time.Now()
+
+	tests := []struct {
+		name       string
+		status     string
+		start, end time.Duration // relatif terhadap now
+		wantField  string        // kosong berarti harus ditolak
+	}{
+		{"upcoming", model.BookingConfirmed, time.Hour, 2 * time.Hour, "status"},
+		{"checked in before start", model.BookingCheckedIn, 5 * time.Minute, time.Hour, "status"},
+		{"meeting in progress", model.BookingCheckedIn, -10 * time.Minute, time.Hour, "end_at"},
+		{"already ended", model.BookingCheckedIn, -2 * time.Hour, -time.Hour, ""},
+		{"already cancelled", model.BookingCancelled, time.Hour, 2 * time.Hour, ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			changes, _, err := cancelChanges(model.Booking{
+				Status: tt.status, StartAt: now.Add(tt.start), EndAt: now.Add(tt.end),
+			}, now)
+
+			if tt.wantField == "" {
+				if err == nil {
+					t.Error("got no error, want rejection")
+				}
+				return
+			}
+			if _, ok := changes[tt.wantField]; !ok || err != nil {
+				t.Errorf("got changes %v, err %v, want field %q", changes, err, tt.wantField)
+			}
+		})
 	}
 }
