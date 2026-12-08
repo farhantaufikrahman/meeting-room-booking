@@ -11,6 +11,7 @@ type Config struct {
 	Port        string
 	DatabaseURL string
 	RedisAddr   string
+	SeedData    bool
 }
 
 func Load() (Config, error) {
@@ -21,6 +22,7 @@ func Load() (Config, error) {
 		Port:        os.Getenv("PORT"),
 		DatabaseURL: os.Getenv("DATABASE_URL"),
 		RedisAddr:   os.Getenv("REDIS_ADDR"),
+		SeedData:    os.Getenv("SEED_DATA") == "true",
 	}
 	if cfg.Port == "" {
 		cfg.Port = "8080"
