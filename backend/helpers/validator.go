@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gin-gonic/gin/binding"
@@ -17,6 +18,9 @@ func SetupValidator() {
 	if !ok {
 		return
 	}
+	if err := v.RegisterValidation("cleantext", isCleanText); err != nil {
+		panic(err)
+	}
 	v.RegisterTagNameFunc(func(f reflect.StructField) string {
 		name := f.Tag.Get("json")
 		if name == "" {
@@ -24,6 +28,12 @@ func SetupValidator() {
 		}
 		return strings.Split(name, ",")[0]
 	})
+}
+
+// isCleanText menolak teks yang hanya berisi spasi atau mengandung karakter kontrol.
+func isCleanText(fl validator.FieldLevel) bool {
+	text := fl.Field().String()
+	return strings.TrimSpace(text) != "" && !strings.ContainsFunc(text, unicode.IsControl)
 }
 
 func ValidationError(c *gin.Context, err error) {
@@ -65,6 +75,8 @@ func fieldMessage(fe validator.FieldError) string {
 		return "Must be in the future."
 	case "gtfield":
 		return "Must be later than the start time."
+	case "cleantext":
+		return "Must contain valid text."
 	case "oneof":
 		return "Must be one of: " + strings.ReplaceAll(fe.Param(), " ", ", ") + "."
 	default:

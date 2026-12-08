@@ -28,8 +28,8 @@ func NewRoomController(db *gorm.DB) *RoomController {
 }
 
 type roomRequest struct {
-	Name     string `json:"name" binding:"required,max=100"`
-	Location string `json:"location" binding:"required,max=100"`
+	Name     string `json:"name" binding:"required,cleantext,max=100"`
+	Location string `json:"location" binding:"required,cleantext,max=100"`
 	Capacity int    `json:"capacity" binding:"required,min=1,max=1000"`
 }
 
@@ -59,9 +59,17 @@ func toRoomResponses(rooms []model.Room) []roomResponse {
 }
 
 func (ctl *RoomController) List(c *gin.Context) {
+	ctl.list(c, true)
+}
+
+func (ctl *RoomController) ListInactive(c *gin.Context) {
+	ctl.list(c, false)
+}
+
+func (ctl *RoomController) list(c *gin.Context, active bool) {
 	var rooms []model.Room
 	err := ctl.db.WithContext(c.Request.Context()).
-		Where("is_active = ?", true).
+		Where("is_active = ?", active).
 		Order("name").
 		Find(&rooms).Error
 	if err != nil {
@@ -69,6 +77,27 @@ func (ctl *RoomController) List(c *gin.Context) {
 		return
 	}
 	helpers.Success(c, http.StatusOK, "Rooms retrieved successfully.", toRoomResponses(rooms))
+}
+
+func (ctl *RoomController) Activate(c *gin.Context) {
+	id, ok := helpers.ParamID(c, "id")
+	if !ok {
+		return
+	}
+
+	result := ctl.db.WithContext(c.Request.Context()).
+		Model(&model.Room{}).
+		Where("id = ? AND is_active = ?", id, false).
+		Update("is_active", true)
+	if result.Error != nil {
+		helpers.InternalError(c, "activate room", result.Error)
+		return
+	}
+	if result.RowsAffected == 0 {
+		helpers.Error(c, http.StatusNotFound, "Inactive room not found.", nil)
+		return
+	}
+	helpers.Success(c, http.StatusOK, "Room activated successfully.", nil)
 }
 
 func (ctl *RoomController) Available(c *gin.Context) {

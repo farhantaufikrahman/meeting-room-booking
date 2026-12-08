@@ -17,7 +17,7 @@ const frequencyWeekly = "weekly"
 
 type recurringBookingRequest struct {
 	RoomID    uint      `json:"room_id" binding:"required"`
-	Title     string    `json:"title" binding:"required,max=150"`
+	Title     string    `json:"title" binding:"required,cleantext,max=150"`
 	StartAt   time.Time `json:"start_at" binding:"required,gt"`
 	EndAt     time.Time `json:"end_at" binding:"required,gtfield=StartAt"`
 	Frequency string    `json:"frequency" binding:"required,oneof=daily weekly"`

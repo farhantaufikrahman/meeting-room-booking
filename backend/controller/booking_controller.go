@@ -2,7 +2,9 @@ package controller
 
 import (
 	"errors"
+	"math"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/farhantaufikrahman/meeting-room-booking/backend/helpers"
@@ -36,7 +38,7 @@ func NewBookingController(db *gorm.DB) *BookingController {
 
 type bookingRequest struct {
 	RoomID  uint      `json:"room_id" binding:"required"`
-	Title   string    `json:"title" binding:"required,max=150"`
+	Title   string    `json:"title" binding:"required,cleantext,max=150"`
 	StartAt time.Time `json:"start_at" binding:"required,gt"`
 	EndAt   time.Time `json:"end_at" binding:"required,gtfield=StartAt"`
 }
@@ -84,6 +86,9 @@ func ownedBy(c *gin.Context) func(*gorm.DB) *gorm.DB {
 }
 
 func lockActiveRoom(tx *gorm.DB, roomID uint) error {
+	if uint64(roomID) > math.MaxInt64 {
+		return errRoomNotFound
+	}
 	var room model.Room
 	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 		Where("id = ? AND is_active = ?", roomID, true).
@@ -234,31 +239,48 @@ func (ctl *BookingController) Update(c *gin.Context) {
 	ctl.respond(c, http.StatusOK, "Booking updated successfully.", id)
 }
 
+func cancelChanges(b model.Booking, now time.Time) (map[string]any, string, error) {
+	switch {
+	case !slices.Contains(model.ActiveBookingStatuses, b.Status), !b.EndAt.After(now):
+		return nil, "", errBookingNotCancelable
+	case b.Status == model.BookingCheckedIn && b.StartAt.Before(now):
+
+		return map[string]any{"end_at": now}, model.NotificationBookingEnded, nil
+	default:
+		return map[string]any{"status": model.BookingCancelled}, model.NotificationBookingCancelled, nil
+	}
+}
+
 func (ctl *BookingController) Cancel(c *gin.Context) {
 	id, ok := helpers.ParamID(c, "id")
 	if !ok {
 		return
 	}
 
+	message := "Booking cancelled successfully."
 	err := ctl.db.WithContext(c.Request.Context()).Transaction(func(tx *gorm.DB) error {
 		booking, err := lockBooking(tx, c, id)
 		if err != nil {
 			return err
 		}
-		if booking.Status != model.BookingConfirmed || !booking.EndAt.After(time.Now()) {
-			return errBookingNotCancelable
-		}
-		if err := tx.Model(&model.Booking{}).Where("id = ?", id).Update("status", model.BookingCancelled).Error; err != nil {
+		changes, notificationType, err := cancelChanges(booking, time.Now())
+		if err != nil {
 			return err
 		}
-		return helpers.Notify(tx, booking, model.NotificationBookingCancelled)
+		if err := tx.Model(&model.Booking{}).Where("id = ?", id).Updates(changes).Error; err != nil {
+			return err
+		}
+		if notificationType == model.NotificationBookingEnded {
+			message = "Booking ended successfully."
+		}
+		return helpers.Notify(tx, booking, notificationType)
 	})
 	if err != nil {
 		bookingError(c, "cancel booking", err)
 		return
 	}
 
-	ctl.respond(c, http.StatusOK, "Booking cancelled successfully.", id)
+	ctl.respond(c, http.StatusOK, message, id)
 }
 
 func (ctl *BookingController) Detail(c *gin.Context) {
