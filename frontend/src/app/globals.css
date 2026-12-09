@@ -1,26 +1,1210 @@
 @import "tailwindcss";
 
+/* Bookr — tema space & planets, gaya "glass" mengikuti desain Figma.
+   Latar foto luar angkasa penuh layar; semua permukaan berupa kaca gelap
+   yang memburamkan latar, dengan violet sebagai warna aksi. */
+@theme {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+
+  --color-night: #0b0920;
+  --color-violet: #8b5cf6;
+  --color-violet-deep: #c4b5fd;
+  --color-violet-soft: rgb(139 92 246 / 0.18);
+  --color-ink: #f5f3ff;
+  --color-ink-soft: rgb(226 222 255 / 0.62);
+  --color-line: rgb(255 255 255 / 0.09);
+  --color-canvas: #070614;
+  --color-mint: rgb(52 211 153 / 0.14);
+  --color-mint-ink: #6ee7b7;
+  --color-amber: rgb(251 191 36 / 0.14);
+  --color-amber-ink: #fcd34d;
+  --color-rose: rgb(248 113 113 / 0.14);
+  --color-rose-ink: #fca5a5;
+  --color-sky: rgb(96 165 250 / 0.16);
+  --color-sky-ink: #93c5fd;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: dark;
+  --radius-card: 18px;
+  --radius-control: 12px;
+  --glass-bg: rgb(16 13 36 / 0.74);
+  --glass-bg-strong: rgb(13 10 30 / 0.82);
+  --glass-border: rgb(255 255 255 / 0.12);
+  --glass-highlight: rgb(255 255 255 / 0.14);
+  --glass-blur: 26px;
+  --glass-shadow: 0 18px 50px -24px rgb(0 0 0 / 0.85);
+  --ease-glass: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  height: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid #a78bfa;
+  outline-offset: 2px;
+}
+
+::selection {
+  background: rgb(139 92 246 / 0.45);
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.85);
+  cursor: pointer;
+}
+
+@layer components {
+  /* ---------- Latar luar angkasa ---------- */
+
+  /* Foto latar dari Figma (public/space/background.jpg). Jika belum ada,
+     lapisan gradien di bawahnya tetap menggambar langit malam & cakrawala Bumi. */
+  .space-bg {
+    position: fixed;
+    inset: -4%;
+    z-index: -2;
+    background-color: var(--color-canvas);
+    background-image:
+      url("/space/background.jpg"),
+      radial-gradient(70% 45% at 78% 112%, rgb(80 140 255 / 0.55) 0%, rgb(30 60 160 / 0.35) 35%, transparent 62%),
+      radial-gradient(120% 70% at 80% 130%, #0c1d4f 40%, transparent 41%),
+      radial-gradient(60% 50% at 30% 10%, rgb(120 90 220 / 0.28), transparent 70%),
+      radial-gradient(90% 60% at 60% 40%, rgb(70 50 140 / 0.25), transparent 70%);
+    background-size: cover;
+    background-position: center;
+    animation: space-drift 60s ease-in-out infinite alternate;
+  }
+  .space-bg::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, rgb(5 4 16 / 0.55), rgb(5 4 16 / 0.15) 40%, rgb(5 4 16 / 0.35));
+  }
+
+  /* Bintang berkelip di atas latar. */
+  .space-stars {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      radial-gradient(1.3px 1.3px at 8% 22%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 26% 64%, #dcd3ff 50%, transparent 51%),
+      radial-gradient(1.6px 1.6px at 48% 12%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 66% 38%, #fff 50%, transparent 51%),
+      radial-gradient(1.4px 1.4px at 84% 18%, #cfe0ff 50%, transparent 51%),
+      radial-gradient(1px 1px at 92% 58%, #fff 50%, transparent 51%),
+      radial-gradient(1.2px 1.2px at 38% 84%, #fff 50%, transparent 51%);
+    background-size: 520px 420px;
+    animation: twinkle 7s ease-in-out infinite;
+  }
+
+  /* ---------- Kaca ---------- */
+
+  /* Dasar semua permukaan kaca + sorotan yang mengikuti kursor (--mx/--my diisi GlassFX). */
+  .glass,
+  .card {
+    position: relative;
+    isolation: isolate;
+    background: linear-gradient(155deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.015) 40%), var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-card);
+    box-shadow:
+      inset 0 1px 0 var(--glass-highlight),
+      inset 0 -1px 0 rgb(255 255 255 / 0.03),
+      var(--glass-shadow);
+    backdrop-filter: blur(var(--glass-blur)) saturate(140%) brightness(0.85);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%) brightness(0.85);
+  }
+  .card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(420px circle at var(--mx, 50%) var(--my, -40%), rgb(167 139 250 / 0.14), transparent 45%);
+    opacity: 0;
+    transition: opacity 0.4s ease;
+  }
+  .card:hover::before {
+    opacity: 1;
+  }
+
+  /* Animasi 1 — "frost in": kaca muncul dari buram tebal menjadi jernih. */
+  .frost-in {
+    animation: frost-in 0.8s var(--ease-glass) both;
+    animation-delay: calc(var(--i, 0) * 70ms);
+  }
+
+  .panel {
+    padding: 20px;
+  }
+  @media (min-width: 640px) {
+    .panel {
+      padding: 22px 24px;
+    }
+  }
+
+  /* Animasi 2 — "aurora border": tepi kaca dengan cahaya berputar. */
+  .glass-aurora::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: conic-gradient(from var(--angle), transparent 0deg, rgb(167 139 250 / 0.75) 60deg, rgb(96 165 250 / 0.5) 110deg, transparent 170deg, transparent 360deg);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    animation: aurora-spin 9s linear infinite;
+  }
+
+  /* ---------- Layout ---------- */
+
+  .app {
+    display: flex;
+    min-height: 100dvh;
+  }
+
+  /* Animasi 3 — "sheen": kilau cahaya menyapu sidebar kaca secara berkala. */
+  .sidebar {
+    position: fixed;
+    top: 16px;
+    bottom: 16px;
+    left: 16px;
+    z-index: 40;
+    width: 236px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 22px;
+    background: linear-gradient(170deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.01) 35%), var(--glass-bg-strong);
+    border: 1px solid var(--glass-border);
+    box-shadow: inset 0 1px 0 var(--glass-highlight), 0 30px 60px -30px rgb(0 0 0 / 0.9);
+    backdrop-filter: blur(26px) saturate(160%);
+    -webkit-backdrop-filter: blur(26px) saturate(160%);
+    transform: translateX(calc(-100% - 24px));
+    transition: transform 0.45s var(--ease-glass);
+  }
+  .sidebar::after {
+    content: "";
+    position: absolute;
+    top: -20%;
+    bottom: -20%;
+    width: 60%;
+    left: -80%;
+    pointer-events: none;
+    background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.09), transparent);
+    transform: skewX(-18deg);
+    animation: sheen 9s ease-in-out infinite;
+  }
+  .sidebar.is-open {
+    transform: none;
+  }
+  @media (min-width: 1024px) {
+    .sidebar {
+      transform: none;
+    }
+    .main {
+      margin-left: 268px;
+    }
+  }
+
+  .scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: rgb(4 3 14 / 0.55);
+    backdrop-filter: blur(4px);
+  }
+
+  .main {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 20px 20px 0;
+  }
+  @media (min-width: 1024px) {
+    .topbar {
+      position: absolute;
+      top: 0;
+      right: 0;
+      z-index: 10;
+      padding: 24px 28px 0;
+    }
+  }
+
+  .content {
+    padding: 16px 16px 48px;
+  }
+  @media (min-width: 640px) {
+    .content {
+      padding: 20px 28px 56px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .content {
+      padding: 30px 28px 48px 8px;
+    }
+  }
+
+  /* ---------- Navigasi ---------- */
+
+  .nav-section {
+    padding: 18px 16px 6px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: rgb(226 222 255 / 0.4);
+  }
+  .nav-link {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    color: rgb(240 237 255 / 0.78);
+    font-size: 0.92rem;
+    font-weight: 500;
+    transition: background 0.3s ease, color 0.3s ease, transform 0.3s var(--ease-glass);
+  }
+  .nav-link:hover {
+    background: rgb(255 255 255 / 0.06);
+    color: #fff;
+    transform: translateX(3px);
+  }
+  /* Animasi 4 — "liquid pill": pil kaca violet dengan gradien yang mengalir. */
+  .nav-link.is-active {
+    color: #fff;
+    background: linear-gradient(110deg, #7c3aed, #8b5cf6, #6d28d9, #8b5cf6);
+    background-size: 300% 100%;
+    box-shadow: 0 10px 26px -12px rgb(139 92 246 / 0.95), inset 0 1px 0 rgb(255 255 255 / 0.25);
+    animation: liquid 6s ease-in-out infinite;
+  }
+  .nav-badge {
+    min-width: 22px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: #8b5cf6;
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 0 0 3px rgb(139 92 246 / 0.25);
+  }
+  .nav-link.is-active .nav-badge {
+    background: rgb(255 255 255 / 0.25);
+    box-shadow: none;
+  }
+
+  .user-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 12px;
+    padding: 10px;
+    border-radius: 14px;
+    background: rgb(255 255 255 / 0.05);
+    border: 1px solid var(--glass-border);
+  }
+
+  .icon-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    color: inherit;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+  .icon-btn:hover {
+    background: rgb(255 255 255 / 0.08);
+  }
+  /* Animasi 5 — "bubble": tombol kaca menggembung dan bersinar saat disentuh. */
+  .icon-btn-raised,
+  .user-chip {
+    background: linear-gradient(160deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.02)), var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
+    backdrop-filter: blur(16px) saturate(150%);
+    -webkit-backdrop-filter: blur(16px) saturate(150%);
+    transition: transform 0.35s var(--ease-glass), box-shadow 0.35s ease, background 0.35s ease;
+  }
+  .icon-btn-raised {
+    border-radius: 14px;
+    color: var(--color-ink);
+  }
+  .icon-btn-raised:hover,
+  .user-chip:hover {
+    transform: translateY(-2px) scale(1.04);
+    background: linear-gradient(160deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.04)), var(--glass-bg);
+    box-shadow: inset 0 1px 0 var(--glass-highlight), 0 0 0 4px rgb(139 92 246 / 0.15), 0 16px 40px -18px rgb(139 92 246 / 0.7);
+  }
+  .bell-dot {
+    position: absolute;
+    top: 10px;
+    right: 11px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #a78bfa;
+    color: #a78bfa;
+    animation: pulse-dot 2.2s ease-in-out infinite;
+  }
+
+  .user-chip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 48px;
+    padding: 0 12px 0 6px;
+    border-radius: 14px;
+    color: var(--color-ink);
+  }
+  .avatar {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #a78bfa, #6d28d9);
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.8rem;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3);
+  }
+  .menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    z-index: 20;
+    width: 230px;
+    overflow: hidden;
+    border-radius: 14px;
+    background: var(--glass-bg-strong);
+    border: 1px solid var(--glass-border);
+    box-shadow: inset 0 1px 0 var(--glass-highlight), 0 24px 50px -20px rgb(0 0 0 / 0.9);
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    animation: glass-pop 0.3s var(--ease-glass);
+    transform-origin: top right;
+  }
+  .menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 16px;
+    font-size: 0.88rem;
+    color: var(--color-ink);
+  }
+  .menu-item:hover {
+    background: rgb(255 255 255 / 0.07);
+  }
+
+  /* ---------- Tipografi ---------- */
+
+  .page-title {
+    font-size: clamp(1.7rem, 1.3rem + 1.3vw, 2.4rem);
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.1;
+  }
+  .section-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  /* ---------- Kartu statistik ---------- */
+
+  /* Animasi 6 — "tilt": kaca miring 3D mengikuti kursor dengan pantulan cahaya. */
+  .stat {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px 18px;
+    transform: perspective(700px) rotateX(var(--ry, 0deg)) rotateY(var(--rx, 0deg));
+    transition: transform 0.5s var(--ease-glass), box-shadow 0.5s ease;
+  }
+  .stat:hover {
+    box-shadow: inset 0 1px 0 var(--glass-highlight), 0 26px 50px -24px rgb(139 92 246 / 0.55);
+  }
+  .stat::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.12) 48%, transparent 62%);
+    background-size: 250% 100%;
+    background-position: var(--sx, 120%) 0;
+    transition: background-position 0.2s linear;
+  }
+  .stat-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid rgb(255 255 255 / 0.08);
+  }
+  .stat-value {
+    font-size: 1.75rem;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+
+  /* ---------- Kartu ruangan ---------- */
+
+  /* Animasi 7 — "shine & float": kartu terangkat, kilau menyapu, planet melayang & berputar. */
+  .room-card {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.5s var(--ease-glass), box-shadow 0.5s ease, border-color 0.5s ease;
+  }
+  .room-card:hover {
+    transform: translateY(-6px);
+    border-color: rgb(167 139 250 / 0.35);
+    box-shadow: inset 0 1px 0 var(--glass-highlight), 0 30px 60px -28px rgb(139 92 246 / 0.6);
+  }
+  .room-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 0.13) 50%, transparent 65%);
+    transform: translateX(-120%);
+  }
+  .room-card:hover::after {
+    animation: shine 1s var(--ease-glass);
+  }
+  .room-sky {
+    position: relative;
+    height: 150px;
+    padding-top: 10px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+  }
+  .room-sky .planet {
+    animation: planet-float 7s ease-in-out infinite;
+    animation-delay: calc(var(--i, 0) * -1.3s);
+    transition: transform 0.8s var(--ease-glass);
+  }
+  .room-card:hover .room-sky .planet {
+    transform: scale(1.08) rotate(-6deg);
+  }
+
+  /* ---------- Tabel kaca ---------- */
+
+  .glass-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.86rem;
+  }
+  .glass-table th {
+    padding: 12px 14px;
+    text-align: left;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: rgb(226 222 255 / 0.45);
+    border-bottom: 1px solid var(--color-line);
+  }
+  .glass-table td {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--color-line);
+    vertical-align: middle;
+  }
+  .glass-table tbody tr:last-child td {
+    border-bottom: none;
+  }
+  /* Animasi 8 — "sweep": baris tabel disapu cahaya saat disorot. */
+  .glass-table tbody tr {
+    background-image: linear-gradient(90deg, rgb(139 92 246 / 0.14), rgb(139 92 246 / 0.04) 60%, transparent);
+    background-size: 0% 100%;
+    background-repeat: no-repeat;
+    transition: background-size 0.5s var(--ease-glass);
+  }
+  .glass-table tbody tr:hover,
+  .glass-table tbody tr.is-selected {
+    background-size: 100% 100%;
+  }
+
+  /* ---------- Kontrol ---------- */
+
+  .btn {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 42px;
+    padding: 0 18px;
+    border-radius: var(--radius-control);
+    font-size: 0.9rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background 0.25s ease, box-shadow 0.3s ease, color 0.25s ease, transform 0.2s ease;
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  /* Animasi 9 — "liquid glow": tombol utama berkilau saat disorot. */
+  .btn-primary {
+    background: linear-gradient(180deg, #9b6dff, #7c3aed);
+    color: #fff;
+    border: 1px solid rgb(196 181 253 / 0.35);
+    box-shadow: 0 10px 26px -12px rgb(139 92 246 / 0.95), inset 0 1px 0 rgb(255 255 255 / 0.3);
+  }
+  .btn-primary::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.35) 50%, transparent 70%);
+    transform: translateX(-130%);
+  }
+  .btn-primary:not(:disabled):hover {
+    box-shadow: 0 0 0 4px rgb(139 92 246 / 0.22), 0 16px 34px -12px rgb(139 92 246 / 1), inset 0 1px 0 rgb(255 255 255 / 0.3);
+  }
+  .btn-primary:not(:disabled):hover::after {
+    animation: shine 0.9s var(--ease-glass);
+  }
+  .btn-secondary {
+    background: rgb(139 92 246 / 0.16);
+    color: #ddd6fe;
+    border: 1px solid rgb(167 139 250 / 0.28);
+  }
+  .btn-secondary:not(:disabled):hover {
+    background: rgb(139 92 246 / 0.28);
+    color: #fff;
+  }
+  .btn-ghost {
+    background: rgb(255 255 255 / 0.04);
+    color: rgb(240 237 255 / 0.8);
+    border: 1px solid var(--color-line);
+  }
+  .btn-ghost:not(:disabled):hover {
+    background: rgb(255 255 255 / 0.1);
+    color: #fff;
+  }
+  .btn-danger {
+    background: var(--color-rose);
+    color: var(--color-rose-ink);
+    border: 1px solid rgb(248 113 113 / 0.3);
+  }
+  .btn-danger:not(:disabled):hover {
+    background: rgb(248 113 113 / 0.24);
+    color: #fff;
+  }
+  .btn-sm {
+    height: 32px;
+    padding: 0 12px;
+    font-size: 0.8rem;
+    border-radius: 9px;
+  }
+  .btn-pill {
+    border-radius: 999px;
+  }
+  .btn-icon {
+    width: 32px;
+    padding: 0;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  .field-label {
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--color-ink-soft);
+  }
+  .field-control {
+    position: relative;
+  }
+  .field-icon {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--color-ink-soft);
+    pointer-events: none;
+  }
+  .input {
+    width: 100%;
+    height: 42px;
+    padding: 0 13px;
+    border-radius: var(--radius-control);
+    border: 1px solid rgb(255 255 255 / 0.1);
+    background: rgb(255 255 255 / 0.05);
+    color: var(--color-ink);
+    font-size: 0.9rem;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+  }
+  .input::placeholder {
+    color: rgb(226 222 255 / 0.35);
+  }
+  .has-icon .input {
+    padding-left: 40px;
+  }
+  .input:focus {
+    outline: none;
+    background: rgb(255 255 255 / 0.08);
+    border-color: rgb(167 139 250 / 0.7);
+    box-shadow: 0 0 0 4px rgb(139 92 246 / 0.18);
+  }
+  .has-error .input {
+    border-color: rgb(248 113 113 / 0.7);
+  }
+  select.input {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23c4b5fd' stroke-width='2' stroke-linecap='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 36px;
+  }
+  select.input option,
+  .search-cell select option {
+    background: #151233;
+    color: #f5f3ff;
+  }
+  .field-error {
+    font-size: 0.78rem;
+    color: var(--color-rose-ink);
+  }
+  .field-hint {
+    font-size: 0.78rem;
+    color: var(--color-ink-soft);
+  }
+
+  /* Animasi 10 — "refraction": bar pencarian makin buram & bercahaya saat aktif. */
+  .search-bar {
+    display: grid;
+    gap: 10px;
+    padding: 12px;
+    transition: box-shadow 0.4s ease;
+  }
+  .search-bar:focus-within {
+    --glass-blur: 30px;
+    box-shadow: inset 0 1px 0 var(--glass-highlight), 0 0 0 1px rgb(167 139 250 / 0.35), 0 24px 60px -24px rgb(139 92 246 / 0.6);
+  }
+  .search-cell {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 14px;
+    border-radius: 13px;
+    background: rgb(255 255 255 / 0.05);
+    border: 1px solid rgb(255 255 255 / 0.08);
+    min-width: 0;
+    transition: border-color 0.25s ease, background 0.25s ease;
+  }
+  .search-cell:focus-within {
+    border-color: rgb(167 139 250 / 0.6);
+    background: rgb(255 255 255 / 0.08);
+  }
+  .search-cell label {
+    display: block;
+    font-size: 0.74rem;
+    color: var(--color-ink-soft);
+  }
+  .search-cell input,
+  .search-cell select {
+    width: 100%;
+    min-width: 0;
+    background: transparent;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--color-ink);
+    outline: none;
+  }
+
+  .segmented {
+    display: inline-flex;
+    padding: 4px;
+    gap: 4px;
+    border-radius: 12px;
+    background: rgb(255 255 255 / 0.05);
+    border: 1px solid var(--color-line);
+    backdrop-filter: blur(14px);
+  }
+  .segmented button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 9px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--color-ink-soft);
+    transition: background 0.3s ease, color 0.3s ease;
+  }
+  .segmented button:hover {
+    color: #fff;
+  }
+  .segmented button[aria-pressed="true"] {
+    background: linear-gradient(180deg, #9b6dff, #7c3aed);
+    color: #fff;
+    box-shadow: 0 6px 16px -8px rgb(139 92 246 / 0.9);
+  }
+  .count-chip {
+    min-width: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.12);
+    font-size: 0.7rem;
+    line-height: 18px;
+  }
+
+  .switch {
+    position: relative;
+    width: 40px;
+    height: 22px;
+    flex: none;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.14);
+    transition: background 0.3s ease;
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.35s var(--ease-glass);
+  }
+  .switch[aria-checked="true"] {
+    background: #8b5cf6;
+  }
+  .switch[aria-checked="true"]::after {
+    transform: translateX(18px);
+  }
+
+  /* ---------- Umpan balik ---------- */
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .badge::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .badge-plain::before {
+    display: none;
+  }
+  /* Warna badge sama persis dengan komponen Badge di Figma. */
+  .badge-confirmed {
+    background: rgb(139 92 246 / 0.24);
+    color: #c4b5fd;
+  }
+  .badge-available,
+  .badge-active {
+    background: rgb(34 197 94 / 0.2);
+    color: #86efac;
+  }
+  .badge-checked_in {
+    background: rgb(16 185 129 / 0.2);
+    color: #6ee7b7;
+  }
+  .badge-checked_in::before,
+  .badge-available::before,
+  .badge-active::before {
+    animation: pulse-dot 2.4s ease-in-out infinite;
+  }
+  .badge-cancelled {
+    background: rgb(239 68 68 / 0.2);
+    color: #fca5a5;
+  }
+  .badge-released {
+    background: rgb(245 158 11 / 0.2);
+    color: #fcd34d;
+  }
+  .badge-inactive {
+    background: rgb(255 255 255 / 0.12);
+    color: rgb(255 255 255 / 0.72);
+  }
+  .badge-series {
+    background: rgb(96 165 250 / 0.2);
+    color: #93c5fd;
+  }
+
+  .error-note {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 14px;
+    border-radius: 12px;
+    background: var(--color-rose);
+    border: 1px solid rgb(248 113 113 / 0.3);
+    color: var(--color-rose-ink);
+    font-size: 0.85rem;
+    backdrop-filter: blur(14px);
+    animation: glass-pop 0.35s var(--ease-glass);
+  }
+  .note {
+    border-radius: 12px;
+    padding: 11px 14px;
+    font-size: 0.84rem;
+    border: 1px solid var(--color-line);
+    backdrop-filter: blur(14px);
+  }
+
+  .spinner {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2px solid rgb(255 255 255 / 0.35);
+    border-top-color: #fff;
+    animation: spin 0.7s linear infinite;
+  }
+  .spinner-dark {
+    border-color: rgb(167 139 250 / 0.25);
+    border-top-color: #a78bfa;
+  }
+
+  .empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 36px 20px;
+    text-align: center;
+  }
+  .empty-orbit {
+    position: relative;
+    width: 70px;
+    height: 70px;
+    margin-bottom: 8px;
+    border-radius: 50%;
+    border: 1.5px dashed rgb(196 181 253 / 0.4);
+  }
+  .empty-orbit::before {
+    content: "";
+    position: absolute;
+    inset: 21px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #c4b5fd, #6d28d9);
+    box-shadow: 0 0 24px rgb(139 92 246 / 0.6);
+  }
+  .empty-orbit span {
+    position: absolute;
+    inset: 0;
+    animation: spin 9s linear infinite;
+  }
+  .empty-orbit span::before {
+    content: "";
+    position: absolute;
+    top: -5px;
+    left: 50%;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #fbbf24;
+    box-shadow: 0 0 10px #fbbf24;
+  }
+
+  .toasts {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: min(380px, calc(100vw - 40px));
+  }
+  /* Animasi 11 — "liquid drop": notifikasi kaca meluncur & mengembang. */
+  .toast {
+    padding: 13px 16px;
+    border-radius: 14px;
+    font-size: 0.88rem;
+    font-weight: 500;
+    color: #fff;
+    background: linear-gradient(160deg, rgb(139 92 246 / 0.35), rgb(255 255 255 / 0.04)), var(--glass-bg-strong);
+    border: 1px solid rgb(167 139 250 / 0.35);
+    box-shadow: inset 0 1px 0 var(--glass-highlight), 0 20px 40px -18px rgb(0 0 0 / 0.9);
+    backdrop-filter: blur(22px) saturate(160%);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    animation: toast-in 0.55s var(--ease-glass);
+  }
+  .toast-error {
+    background: linear-gradient(160deg, rgb(248 113 113 / 0.3), rgb(255 255 255 / 0.04)), var(--glass-bg-strong);
+    border-color: rgb(248 113 113 / 0.4);
+  }
+
+  /* ---------- Modal ---------- */
+
+  /* Animasi 12 — "glass bloom": modal mekar dari buram, latar perlahan memburam. */
+  .modal {
+    margin: auto;
+    width: min(480px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    padding: 0;
+    border-radius: 22px;
+    color: var(--color-ink);
+    background: linear-gradient(160deg, rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.02) 40%), rgb(16 13 38 / 0.78);
+    border: 1px solid var(--glass-border);
+    box-shadow: inset 0 1px 0 var(--glass-highlight), 0 40px 90px -30px rgb(0 0 0 / 0.95);
+    backdrop-filter: blur(28px) saturate(160%);
+    -webkit-backdrop-filter: blur(28px) saturate(160%);
+    animation: glass-bloom 0.5s var(--ease-glass);
+  }
+  .modal-wide {
+    width: min(620px, calc(100vw - 32px));
+  }
+  .modal::backdrop {
+    background: rgb(4 3 14 / 0.55);
+    backdrop-filter: blur(6px);
+    animation: backdrop-in 0.5s ease;
+  }
+  .modal-body {
+    padding: 24px;
+  }
+
+  /* ---------- Timeline (Today's schedule) ---------- */
+
+  .timeline-row {
+    display: grid;
+    grid-template-columns: 44px 12px 1fr;
+    gap: 10px;
+    align-items: stretch;
+  }
+  .timeline-rail {
+    position: relative;
+    display: flex;
+    justify-content: center;
+  }
+  .timeline-rail::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: linear-gradient(180deg, rgb(167 139 250 / 0.5), rgb(167 139 250 / 0.1));
+  }
+  .timeline-rail::after {
+    content: "";
+    position: relative;
+    margin-top: 20px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #a78bfa;
+    box-shadow: 0 0 0 3px rgb(11 9 32 / 0.9), 0 0 12px #a78bfa;
+  }
+  .glass-inset {
+    background: rgb(255 255 255 / 0.04);
+    border: 1px solid var(--color-line);
+    border-radius: 14px;
+    transition: background 0.3s ease, border-color 0.3s ease;
+  }
+  .glass-inset:hover {
+    background: rgb(255 255 255 / 0.07);
+    border-color: rgb(167 139 250 / 0.25);
+  }
+
+  /* ---------- Auth ---------- */
+
+  .auth {
+    position: relative;
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: 32px 16px;
+    overflow: hidden;
+  }
+  .auth-planet {
+    position: absolute;
+    pointer-events: none;
+    animation: planet-float 12s ease-in-out infinite;
+  }
+}
+
+/* ---------- Keyframes ---------- */
+
+@property --angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes space-drift {
+  from {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.06) translate3d(-1.5%, -1%, 0);
+  }
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+@keyframes frost-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+    filter: blur(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes aurora-spin {
+  to {
+    --angle: 360deg;
+  }
+}
+@keyframes sheen {
+  0%,
+  70% {
+    left: -80%;
+  }
+  100% {
+    left: 140%;
+  }
+}
+@keyframes liquid {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+@keyframes shine {
+  from {
+    transform: translateX(-120%);
+  }
+  to {
+    transform: translateX(120%);
+  }
+}
+@keyframes planet-float {
+  0%,
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+  50% {
+    translate: 0 -6px;
+    rotate: 4deg;
+  }
+}
+@keyframes pulse-dot {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 currentColor;
+    opacity: 1;
+  }
+  50% {
+    box-shadow: 0 0 0 4px transparent;
+    opacity: 0.6;
+  }
+}
+@keyframes glass-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+    filter: blur(6px);
+  }
+}
+@keyframes glass-bloom {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(10px);
+    filter: blur(14px);
+  }
+}
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes toast-in {
+  0% {
+    opacity: 0;
+    transform: translateX(30px) scale(0.9);
+    filter: blur(8px);
+  }
+  60% {
+    transform: translateX(-4px) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
