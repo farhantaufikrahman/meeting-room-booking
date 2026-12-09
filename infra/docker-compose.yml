@@ -10,12 +10,20 @@ services:
       SEED_DATA: "true"
       JWT_SECRET: ${JWT_SECRET:-dev-only-secret}
       GIN_MODE: release
-      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.28.0.10}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+    networks:
+      - app
 
   frontend:
     build: ../frontend
@@ -24,7 +32,11 @@ services:
     environment:
       BACKEND_URL: http://api:8080
     depends_on:
-      - api
+      api:
+        condition: service_healthy
+    networks:
+      app:
+        ipv4_address: 172.28.0.10
 
   postgres:
     image: postgres:17-alpine
@@ -41,6 +53,8 @@ services:
       interval: 3s
       timeout: 3s
       retries: 10
+    networks:
+      - app
 
   redis:
     image: redis:7-alpine
@@ -51,6 +65,14 @@ services:
       interval: 3s
       timeout: 3s
       retries: 10
+    networks:
+      - app
 
 volumes:
   pgdata:
+
+networks:
+  app:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
