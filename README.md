@@ -10,24 +10,24 @@ automatically so others can book it.
 
 ## Progress
 
-| Requirement | Status |
-|---|---|
-| Manage rooms (admin) | Done |
-| Search available rooms (time range, capacity) | Done |
-| Create, update, cancel bookings; no double booking | Done (enforced by a database constraint) |
-| Recurring bookings (daily / weekly) | Done |
-| Notifications for booking events and reminders | Done |
-| Auto-release of unused bookings | Done (check-in required) |
-| Booking history | Done |
-| Error handling, validation, consistent responses | Done |
-| PostgreSQL, migrations, seed data | Done |
-| API protected; users manage only their own bookings | Done |
-| Login / logout (token revoked on logout) | Done |
-| Single command start with Docker | Done (API, frontend, PostgreSQL, Redis) |
-| Frontend (bonus) | Done |
-| Tests | Unit and integration tests for the key rules |
-| Postman collection | Not yet in the repository |
-| CI/CD (bonus) | Not yet (`infra/Jenkinsfile` is a placeholder) |
+| Requirement                                         | Status                                         |
+| --------------------------------------------------- | ---------------------------------------------- |
+| Manage rooms (admin)                                | Done                                           |
+| Search available rooms (time range, capacity)       | Done                                           |
+| Create, update, cancel bookings; no double booking  | Done (enforced by a database constraint)       |
+| Recurring bookings (daily / weekly)                 | Done                                           |
+| Notifications for booking events and reminders      | Done                                           |
+| Auto-release of unused bookings                     | Done (check-in required)                       |
+| Booking history                                     | Done                                           |
+| Error handling, validation, consistent responses    | Done                                           |
+| PostgreSQL, migrations, seed data                   | Done                                           |
+| API protected; users manage only their own bookings | Done                                           |
+| Login / logout (token revoked on logout)            | Done                                           |
+| Single command start with Docker                    | Done (API, frontend, PostgreSQL, Redis)        |
+| Frontend (bonus)                                    | Done                                           |
+| Tests                                               | Unit and integration tests for the key rules   |
+| Postman collection                                  | Not yet in the repository                      |
+| CI/CD (bonus)                                       | Not yet (`infra/Jenkinsfile` is a placeholder) |
 
 ## Run with Docker
 
@@ -37,25 +37,29 @@ Requirements: Docker with Compose.
 docker compose up --build
 ```
 
-| Service | URL |
-|---|---|
-| Frontend | http://localhost:3000 |
-| API | http://localhost:8080/api/v1 |
+| Service    | URL                                          |
+| ---------- | -------------------------------------------- |
+| Frontend   | http://localhost:3000                        |
+| API        | http://localhost:8080/api/v1                 |
 | PostgreSQL | localhost:5433 (user/password/db: `booking`) |
-| Redis | localhost:6380 |
+| Redis      | localhost:6380                               |
 
 The API runs its migrations and seeds data on start-up. Set `JWT_SECRET` in your environment for anything
 other than local use.
+
+Open the app at `http://localhost:3000`. The session cookie is marked `Secure` in the Docker build, which
+browsers accept on `localhost` but not on a plain-HTTP address such as `http://192.168.x.x:3000`; use
+`localhost` or put the app behind HTTPS.
 
 ### Seed accounts
 
 All seed accounts use the password `password123`.
 
-| Email | Role |
-|---|---|
-| admin@mail.com | admin |
-| farhan@mail.com | user |
-| rahman@mail.com | user |
+| Email           | Role  |
+| --------------- | ----- |
+| admin@mail.com  | admin |
+| farhan@mail.com | user  |
+| rahman@mail.com | user  |
 
 Twelve rooms (named after planets, 5–100 seats) are created as well.
 
@@ -92,19 +96,19 @@ Requirements: Go 1.27+, Node.js 20+, and Docker (for PostgreSQL and Redis).
 
 Backend (`backend/.env.example`):
 
-| Variable | Description |
-|---|---|
-| `PORT` | API port (default `8080`). |
-| `DATABASE_URL` | PostgreSQL connection string. |
-| `REDIS_ADDR` | Redis address. |
-| `SEED_DATA` | `true` to insert seed users and rooms when the database is empty. |
-| `JWT_SECRET` | Secret used to sign tokens. |
-| `TRUSTED_PROXIES` | Comma-separated proxy addresses whose `X-Forwarded-For` header is trusted. |
+| Variable          | Description                                                                                                                                                                         |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`            | API port (default `8080`).                                                                                                                                                          |
+| `DATABASE_URL`    | PostgreSQL connection string.                                                                                                                                                       |
+| `REDIS_ADDR`      | Redis address.                                                                                                                                                                      |
+| `SEED_DATA`       | `true` to insert seed users and rooms when the database is empty.                                                                                                                   |
+| `JWT_SECRET`      | Secret used to sign tokens.                                                                                                                                                         |
+| `TRUSTED_PROXIES` | Comma-separated proxy addresses whose `X-Forwarded-For` header is trusted. Docker Compose sets it to the frontend container (`172.28.0.10`) so rate limits see each user's real IP. |
 
 Frontend (`frontend/.env.example`):
 
-| Variable | Description |
-|---|---|
+| Variable      | Description                                        |
+| ------------- | -------------------------------------------------- |
 | `BACKEND_URL` | Address of the Go API, used by the Next.js server. |
 
 ## Run the tests
@@ -126,15 +130,15 @@ go test ./...
 The tests create their own users and rooms with unique names, so they can run against the development
 database.
 
-| Test | What it checks |
-|---|---|
+| Test                                   | What it checks                                             |
+| -------------------------------------- | ---------------------------------------------------------- |
 | `TestCreateBooking_ConcurrentRequests` | Many parallel requests for one slot: exactly one succeeds. |
-| `TestCancelChanges` | Cancel rules for upcoming and ongoing bookings. |
-| `TestBuildSeries` | Dates generated for daily and weekly series. |
-| `TestReleaseUnused` | Unused bookings are released; checked-in ones are kept. |
-| `TestSendReminders_OnlyOnce` | A reminder is sent once per booking. |
-| `TestAdminRoute` | Missing, forged, user and admin tokens on an admin route. |
-| `TestRevokedTokenIsRejected` | A token is rejected after logout. |
+| `TestCancelChanges`                    | Cancel rules for upcoming and ongoing bookings.            |
+| `TestBuildSeries`                      | Dates generated for daily and weekly series.               |
+| `TestReleaseUnused`                    | Unused bookings are released; checked-in ones are kept.    |
+| `TestSendReminders_OnlyOnce`           | A reminder is sent once per booking.                       |
+| `TestAdminRoute`                       | Missing, forged, user and admin tokens on an admin route.  |
+| `TestRevokedTokenIsRejected`           | A token is rejected after logout.                          |
 
 ## API endpoints
 
@@ -149,52 +153,52 @@ Responses always have the same shape:
 
 ### Auth
 
-| Method | Path | Access | Description |
-|---|---|---|---|
-| POST | `/auth/register` | public | Create a user account (rate limited). |
-| POST | `/auth/login` | public | Get a token (rate limited per IP and per account). |
-| GET | `/auth/me` | user | Current user. |
-| POST | `/auth/logout` | user | Revoke the current token. |
+| Method | Path             | Access | Description                                        |
+| ------ | ---------------- | ------ | -------------------------------------------------- |
+| POST   | `/auth/register` | public | Create a user account (rate limited).              |
+| POST   | `/auth/login`    | public | Get a token (rate limited per IP and per account). |
+| GET    | `/auth/me`       | user   | Current user.                                      |
+| POST   | `/auth/logout`   | user   | Revoke the current token.                          |
 
 ### Rooms
 
-| Method | Path | Access | Description |
-|---|---|---|---|
-| GET | `/rooms` | user | Active rooms. |
-| GET | `/rooms/available?start_at=&end_at=&capacity=` | user | Rooms free for a time range, optionally with a minimum capacity. |
-| GET | `/rooms/:id` | user | Room detail. |
-| POST | `/rooms` | admin | Create a room. |
-| PUT | `/rooms/:id` | admin | Update a room. |
-| DELETE | `/rooms/:id` | admin | Deactivate a room (refused if it has upcoming bookings). |
-| GET | `/rooms/inactive` | admin | Inactive rooms. |
-| POST | `/rooms/:id/activate` | admin | Activate a room again. |
+| Method | Path                                           | Access | Description                                                      |
+| ------ | ---------------------------------------------- | ------ | ---------------------------------------------------------------- |
+| GET    | `/rooms`                                       | user   | Active rooms.                                                    |
+| GET    | `/rooms/available?start_at=&end_at=&capacity=` | user   | Rooms free for a time range, optionally with a minimum capacity. |
+| GET    | `/rooms/:id`                                   | user   | Room detail.                                                     |
+| POST   | `/rooms`                                       | admin  | Create a room.                                                   |
+| PUT    | `/rooms/:id`                                   | admin  | Update a room.                                                   |
+| DELETE | `/rooms/:id`                                   | admin  | Deactivate a room (refused if it has upcoming bookings).         |
+| GET    | `/rooms/inactive`                              | admin  | Inactive rooms.                                                  |
+| POST   | `/rooms/:id/activate`                          | admin  | Activate a room again.                                           |
 
 ### Bookings
 
-| Method | Path | Access | Description |
-|---|---|---|---|
-| POST | `/bookings` | user | Book a room (max 8 hours). |
-| GET | `/bookings?page=&limit=` | user | Upcoming and ongoing bookings (own; all for admins). |
-| GET | `/bookings/history?page=&limit=` | user | Past, cancelled and released bookings. |
-| GET | `/bookings/:id` | owner / admin | Booking detail. |
-| PUT | `/bookings/:id` | owner / admin | Change room, title or time of an upcoming booking. |
-| POST | `/bookings/:id/cancel` | owner / admin | Cancel an upcoming booking, or end an ongoing one early. |
-| POST | `/bookings/:id/check-in` | owner / admin | Check in, from 15 minutes before to 15 minutes after the start. |
-| POST | `/recurring-bookings` | user | Create a daily or weekly series (2–30 occurrences, all or nothing). |
-| POST | `/recurring-bookings/:series_id/cancel` | owner / admin | Cancel the upcoming bookings of a series. |
+| Method | Path                                    | Access        | Description                                                         |
+| ------ | --------------------------------------- | ------------- | ------------------------------------------------------------------- |
+| POST   | `/bookings`                             | user          | Book a room (max 8 hours).                                          |
+| GET    | `/bookings?page=&limit=`                | user          | Upcoming and ongoing bookings (own; all for admins).                |
+| GET    | `/bookings/history?page=&limit=`        | user          | Past, cancelled and released bookings.                              |
+| GET    | `/bookings/:id`                         | owner / admin | Booking detail.                                                     |
+| PUT    | `/bookings/:id`                         | owner / admin | Change room, title or time of an upcoming booking.                  |
+| POST   | `/bookings/:id/cancel`                  | owner / admin | Cancel an upcoming booking, or end an ongoing one early.            |
+| POST   | `/bookings/:id/check-in`                | owner / admin | Check in, from 15 minutes before to 15 minutes after the start.     |
+| POST   | `/recurring-bookings`                   | user          | Create a daily or weekly series (2–30 occurrences, all or nothing). |
+| POST   | `/recurring-bookings/:series_id/cancel` | owner / admin | Cancel the upcoming bookings of a series.                           |
 
 ### Notifications
 
-| Method | Path | Access | Description |
-|---|---|---|---|
-| GET | `/notifications?unread=&page=&limit=` | user | Own notifications. |
-| POST | `/notifications/:id/read` | user | Mark one notification as read. |
+| Method | Path                                  | Access | Description                    |
+| ------ | ------------------------------------- | ------ | ------------------------------ |
+| GET    | `/notifications?unread=&page=&limit=` | user   | Own notifications.             |
+| POST   | `/notifications/:id/read`             | user   | Mark one notification as read. |
 
 ### Health
 
-| Method | Path | Description |
-|---|---|---|
-| GET | `/health` | Checks PostgreSQL and Redis. |
+| Method | Path      | Description                  |
+| ------ | --------- | ---------------------------- |
+| GET    | `/health` | Checks PostgreSQL and Redis. |
 
 ## Own ideas
 
@@ -212,25 +216,31 @@ Responses always have the same shape:
 
 Backend:
 
-| Library | Use |
-|---|---|
-| [gin-gonic/gin](https://github.com/gin-gonic/gin) | HTTP router and middleware |
-| [go-playground/validator](https://github.com/go-playground/validator) | Request validation |
-| [gorm.io/gorm](https://gorm.io) + postgres driver ([pgx](https://github.com/jackc/pgx)) | Database access |
-| [pressly/goose](https://github.com/pressly/goose) | Migrations |
-| [redis/go-redis](https://github.com/redis/go-redis) | Rate limiting and token revocation |
-| [golang-jwt/jwt](https://github.com/golang-jwt/jwt) | JSON Web Tokens |
-| [golang.org/x/crypto](https://pkg.go.dev/golang.org/x/crypto/bcrypt) | Password hashing (bcrypt) |
-| [google/uuid](https://github.com/google/uuid) | Recurring series IDs |
-| [joho/godotenv](https://github.com/joho/godotenv) | Loading `.env` |
+| Library                                                                                 | Use                                |
+| --------------------------------------------------------------------------------------- | ---------------------------------- |
+| [gin-gonic/gin](https://github.com/gin-gonic/gin)                                       | HTTP router and middleware         |
+| [go-playground/validator](https://github.com/go-playground/validator)                   | Request validation                 |
+| [gorm.io/gorm](https://gorm.io) + postgres driver ([pgx](https://github.com/jackc/pgx)) | Database access                    |
+| [pressly/goose](https://github.com/pressly/goose)                                       | Migrations                         |
+| [redis/go-redis](https://github.com/redis/go-redis)                                     | Rate limiting and token revocation |
+| [golang-jwt/jwt](https://github.com/golang-jwt/jwt)                                     | JSON Web Tokens                    |
+| [golang.org/x/crypto](https://pkg.go.dev/golang.org/x/crypto/bcrypt)                    | Password hashing (bcrypt)          |
+| [google/uuid](https://github.com/google/uuid)                                           | Recurring series IDs               |
+| [joho/godotenv](https://github.com/joho/godotenv)                                       | Loading `.env`                     |
 
 Frontend: [Next.js](https://nextjs.org), [React](https://react.dev), [Tailwind CSS](https://tailwindcss.com).
 
 ## Use of AI tools
 
-Claude Code was used as a coding assistant: to review the backend against the brief, to build the
-frontend, to add the logout endpoint, and to draft this README and the design note. All generated code was
-reviewed, tested and adjusted by hand.
+Claude (Anthropic) was used throughout the project:
+
+- **Claude chat** as a guide and reviewer: planning the stack and database design, step-by-step
+  instructions with explanations for each feature, security reviews of every merged branch, the Postman
+  collection, and the Figma mockups.
+- **Claude Code** as a coding assistant: building the frontend, drafting Docs.
+
+All generated code was reviewed, run, tested, and adjusted by hand. Each feature was developed on its own
+branch and merged through a pull request.
 
 ## Assumptions
 
