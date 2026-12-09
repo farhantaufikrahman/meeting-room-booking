@@ -1,0 +1,177 @@
+pipeline {
+  agent any
+
+  options {
+    timeout(time: 30, unit: 'MINUTES')
+    disableConcurrentBuilds()
+    buildDiscarder(logRotator(numToKeepStr: '20'))
+  }
+
+  environment {
+    DOCKERHUB  = credentials('dockerhub') 
+    CI_NAME    = "bookrci-pr${env.CHANGE_ID}-b${env.BUILD_NUMBER}"
+    GO_IMAGE   = 'golang:1-alpine'
+    NODE_IMAGE = 'node:22-alpine'
+    DEPLOY     = 'infra/docker-compose.deploy.yml'
+  }
+
+  stages {
+    stage('Pull request to main') {
+      when {
+        beforeAgent true
+        changeRequest target: 'main'
+      }
+
+      stages {
+        stage('Prepare') {
+          steps {
+            script {
+              env.IMAGE_TAG = sh(script: 'git rev-parse --short HEAD', returnStdout: true).trim()
+              env.API_IMAGE = "${env.DOCKERHUB_USR}/bookr-api"
+              env.WEB_IMAGE = "${env.DOCKERHUB_USR}/bookr-frontend"
+            }
+            sh 'docker version --format "Docker server {{.Server.Version}}"'
+          }
+        }
+
+        stage('Checks') {
+          parallel {
+            stage('Backend: gofmt, vet, test') {
+              steps {
+                sh '''
+                  docker network create "$CI_NAME-net"
+
+                  docker run -d --name "$CI_NAME-db" --network "$CI_NAME-net" \
+                    -e POSTGRES_USER=booking -e POSTGRES_PASSWORD=booking -e POSTGRES_DB=booking_test \
+                    --health-cmd "pg_isready -U booking -d booking_test" \
+                    --health-interval 2s --health-retries 30 \
+                    postgres:17-alpine
+                  docker run -d --name "$CI_NAME-redis" --network "$CI_NAME-net" redis:7-alpine
+
+                  for i in $(seq 1 30); do
+                    [ "$(docker inspect -f '{{.State.Health.Status}}' "$CI_NAME-db")" = "healthy" ] && break
+                    sleep 2
+                  done
+
+                  docker create --name "$CI_NAME-go" --network "$CI_NAME-net" -w /src \
+                    -e CGO_ENABLED=0 \
+                    -e TEST_DATABASE_URL="postgres://booking:booking@$CI_NAME-db:5432/booking_test?sslmode=disable" \
+                    -e TEST_REDIS_ADDR="$CI_NAME-redis:6379" \
+                    -v bookr-go-mod:/go/pkg/mod \
+                    "$GO_IMAGE" sh -c '
+                      unformatted=$(gofmt -l .)
+                      if [ -n "$unformatted" ]; then
+                        echo "Files not formatted with gofmt:"; echo "$unformatted"; exit 1
+                      fi
+                      go vet ./... && go test -p 1 -count=1 ./...'
+                  docker cp backend/. "$CI_NAME-go:/src"
+                  docker start -a "$CI_NAME-go"
+                '''
+              }
+            }
+
+            stage('Frontend: lint') {
+              steps {
+                sh '''
+                  docker create --name "$CI_NAME-node" -w /src \
+                    -v bookr-npm-cache:/root/.npm \
+                    "$NODE_IMAGE" sh -c 'npm ci --no-audit --no-fund && npm run lint'
+                  docker cp frontend/. "$CI_NAME-node:/src"
+                  docker start -a "$CI_NAME-node"
+                '''
+              }
+            }
+          }
+        }
+
+        stage('Build images') {
+          steps {
+            sh '''
+              docker build -t "$API_IMAGE:$IMAGE_TAG" backend
+              docker build -t "$WEB_IMAGE:$IMAGE_TAG" frontend
+            '''
+          }
+        }
+
+        stage('Smoke test') {
+          environment {
+            COMPOSE_PROJECT_NAME = "${env.CI_NAME}-smoke"
+            NETWORK_SUBNET       = '172.31.0.0/16'
+            FRONTEND_IP          = '172.31.0.10'
+            API_PORT             = ''
+            WEB_PORT             = ''
+          }
+          steps {
+            sh '''
+              export DOCKERHUB_NAMESPACE="$DOCKERHUB_USR"
+              docker compose -f "$DEPLOY" up -d --wait --wait-timeout 180
+
+              NET="${COMPOSE_PROJECT_NAME}_app"
+              curl_ci() {
+                docker run --rm --network "$NET" curlimages/curl \
+                  -fsS --retry 10 --retry-connrefused --retry-delay 2 "$@"
+              }
+
+              echo "--> API health"
+              curl_ci http://api:8080/health
+
+              echo "--> Login with a seed account"
+              curl_ci -X POST -H "Content-Type: application/json" \
+                -d '{"email":"admin@mail.com","password":"password123"}' \
+                http://api:8080/api/v1/auth/login | grep -q '"token"'
+
+              echo "--> Frontend login page"
+              curl_ci -o /dev/null http://frontend:3000/login
+              echo "Smoke test passed"
+            '''
+          }
+          post {
+            failure {
+              sh 'DOCKERHUB_NAMESPACE="$DOCKERHUB_USR" docker compose -f "$DEPLOY" logs --tail 80 || true'
+            }
+          }
+        }
+
+        stage('Push to Docker Hub') {
+          steps {
+            sh '''
+              echo "$DOCKERHUB_PSW" | docker login -u "$DOCKERHUB_USR" --password-stdin
+              for img in "$API_IMAGE" "$WEB_IMAGE"; do
+                docker tag "$img:$IMAGE_TAG" "$img:pr-$CHANGE_ID"
+                docker tag "$img:$IMAGE_TAG" "$img:latest"
+                docker push "$img:$IMAGE_TAG"
+                docker push "$img:pr-$CHANGE_ID"
+                docker push "$img:latest"
+              done
+            '''
+          }
+        }
+
+        stage('Deploy to local staging') {
+          steps {
+            withCredentials([string(credentialsId: 'bookr-staging-jwt', variable: 'JWT_SECRET')]) {
+              sh '''
+                export COMPOSE_PROJECT_NAME=bookr-staging DOCKERHUB_NAMESPACE="$DOCKERHUB_USR"
+                docker compose -f "$DEPLOY" pull
+                docker compose -f "$DEPLOY" up -d --wait --wait-timeout 180
+                echo "Staging is running: frontend http://localhost:3100, API http://localhost:8180"
+              '''
+            }
+          }
+        }
+      }
+    }
+  }
+
+  post {
+    always {
+      sh '''
+        docker rm -f "$CI_NAME-go" "$CI_NAME-node" "$CI_NAME-db" "$CI_NAME-redis" >/dev/null 2>&1 || true
+        docker network rm "$CI_NAME-net" >/dev/null 2>&1 || true
+        COMPOSE_PROJECT_NAME="$CI_NAME-smoke" docker compose -f "$DEPLOY" down -v --remove-orphans >/dev/null 2>&1 || true
+        docker logout >/dev/null 2>&1 || true
+        docker image prune -f >/dev/null 2>&1 || true
+      '''
+    }
+  }
+}

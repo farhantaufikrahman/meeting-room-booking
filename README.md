@@ -10,24 +10,24 @@ automatically so others can book it.
 
 ## Progress
 
-| Requirement                                         | Status                                         |
-| --------------------------------------------------- | ---------------------------------------------- |
-| Manage rooms (admin)                                | Done                                           |
-| Search available rooms (time range, capacity)       | Done                                           |
-| Create, update, cancel bookings; no double booking  | Done (enforced by a database constraint)       |
-| Recurring bookings (daily / weekly)                 | Done                                           |
-| Notifications for booking events and reminders      | Done                                           |
-| Auto-release of unused bookings                     | Done (check-in required)                       |
-| Booking history                                     | Done                                           |
-| Error handling, validation, consistent responses    | Done                                           |
-| PostgreSQL, migrations, seed data                   | Done                                           |
-| API protected; users manage only their own bookings | Done                                           |
-| Login / logout (token revoked on logout)            | Done                                           |
-| Single command start with Docker                    | Done (API, frontend, PostgreSQL, Redis)        |
-| Frontend (bonus)                                    | Done                                           |
-| Tests                                               | Unit and integration tests for the key rules   |
-| Postman collection                                  | Not yet in the repository                      |
-| CI/CD (bonus)                                       | Not yet (`infra/Jenkinsfile` is a placeholder) |
+| Requirement                                         | Status                                                                           |
+| --------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Manage rooms (admin)                                | Done                                                                             |
+| Search available rooms (time range, capacity)       | Done                                                                             |
+| Create, update, cancel bookings; no double booking  | Done (enforced by a database constraint)                                         |
+| Recurring bookings (daily / weekly)                 | Done                                                                             |
+| Notifications for booking events and reminders      | Done                                                                             |
+| Auto-release of unused bookings                     | Done (check-in required)                                                         |
+| Booking history                                     | Done                                                                             |
+| Error handling, validation, consistent responses    | Done                                                                             |
+| PostgreSQL, migrations, seed data                   | Done                                                                             |
+| API protected; users manage only their own bookings | Done                                                                             |
+| Login / logout (token revoked on logout)            | Done                                                                             |
+| Single command start with Docker                    | Done (API, frontend, PostgreSQL, Redis)                                          |
+| Frontend (bonus)                                    | Done                                                                             |
+| Tests                                               | Unit and integration tests for the key rules                                     |
+| Postman collection                                  | Not yet in the repository                                                        |
+| CI/CD                                               | Done (Jenkins, Docker Hub, local staging) (`infra/Jenkinsfile` is a placeholder) |
 
 ## Run with Docker
 
@@ -139,6 +139,31 @@ database.
 | `TestSendReminders_OnlyOnce`           | A reminder is sent once per booking.                       |
 | `TestAdminRoute`                       | Missing, forged, user and admin tokens on an admin route.  |
 | `TestRevokedTokenIsRejected`           | A token is rejected after logout.                          |
+
+## CI/CD
+
+Every pull request to `main` runs the Jenkins pipeline in `infra/Jenkinsfile`: tests and lint, Docker image
+build, smoke test, push to Docker Hub, and a deploy to a local staging stack. See [DESIGN.md](DESIGN.md#cicd).
+
+Run the latest images that passed CI, without building anything:
+
+```bash
+DOCKERHUB_NAMESPACE=<dockerhub-username> docker compose -p bookr-staging -f infra/docker-compose.deploy.yml up -d
+```
+
+Frontend: http://localhost:3100 · API: http://localhost:8180
+
+Run Jenkins locally:
+
+```bash
+docker compose -f infra/jenkins/docker-compose.yml up -d --build
+```
+
+Open http://localhost:8090 and add three credentials: `dockerhub` (Docker Hub username and access token),
+`github` (GitHub username and a fine-grained token with read access to contents and pull requests and
+read/write access to commit statuses) and `bookr-staging-jwt` (secret text). Then create a Multibranch
+Pipeline from this repository with only "Discover pull requests from origin" enabled and the script path
+`infra/Jenkinsfile`.
 
 ## API endpoints
 

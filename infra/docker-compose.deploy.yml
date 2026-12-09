@@ -1,0 +1,74 @@
+services:
+  api:
+    image: ${DOCKERHUB_NAMESPACE:-local}/bookr-api:${IMAGE_TAG:-latest}
+    ports:
+      - "127.0.0.1:${API_PORT-8180}:8080"
+    environment:
+      PORT: "8080"
+      DATABASE_URL: postgres://booking:booking@postgres:5432/booking?sslmode=disable
+      REDIS_ADDR: redis:6379
+      SEED_DATA: "true"
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret}
+      GIN_MODE: release
+      TRUSTED_PROXIES: ${FRONTEND_IP:-172.30.0.10}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - app
+
+  frontend:
+    image: ${DOCKERHUB_NAMESPACE:-local}/bookr-frontend:${IMAGE_TAG:-latest}
+    ports:
+      - "127.0.0.1:${WEB_PORT-3100}:3000"
+    environment:
+      BACKEND_URL: http://api:8080
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      app:
+        ipv4_address: ${FRONTEND_IP:-172.30.0.10}
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: booking
+      POSTGRES_PASSWORD: booking
+      POSTGRES_DB: booking
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U booking -d booking"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+    networks:
+      - app
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+    networks:
+      - app
+
+volumes:
+  pgdata:
+
+networks:
+  app:
+    ipam:
+      config:
+        - subnet: ${NETWORK_SUBNET:-172.30.0.0/16}

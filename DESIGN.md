@@ -84,3 +84,21 @@ back-to-back meetings share a boundary (10:00–11:00 and 11:00–12:00).
   manage everything).
 - **Role inside the token.** The role is read from the JWT, so a role change takes effect when the user logs
   in again (at most 24 hours later). Logging the user out revokes the old token immediately.
+
+## CI/CD
+
+Jenkins runs `infra/Jenkinsfile` for every pull request to `main` (a multibranch job that scans GitHub
+every two minutes, since a local Jenkins cannot receive webhooks):
+
+1. **Checks**, in parallel: `gofmt`, `go vet` and `go test` against throwaway PostgreSQL and Redis
+   containers; `npm ci` and ESLint for the frontend.
+2. **Build** the API and frontend images (the frontend build also type-checks).
+3. **Smoke test** the built images with Compose: health check, a seed login and the login page.
+4. **Push** the images to Docker Hub, tagged with the commit hash, `pr-<number>` and `latest`.
+5. **Deploy** a local staging stack from Docker Hub (`infra/docker-compose.deploy.yml`).
+
+Jenkins itself runs in Docker and drives the host's Docker through the socket, so source code is copied into
+build containers with `docker cp` rather than mounted. The result is reported on the pull request as a
+status check. Trade-offs: mounting the Docker socket gives Jenkins full control of the host's Docker, which
+is fine on a developer machine but not on a shared server; and pull requests from forks are not built, so
+outside code never runs on that machine.
