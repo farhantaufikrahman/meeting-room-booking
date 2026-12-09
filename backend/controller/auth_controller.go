@@ -100,7 +100,7 @@ func (ctl *AuthController) Login(c *gin.Context) {
 	}
 
 	email := strings.ToLower(req.Email)
-	key := "rate:login-account:" + c.ClientIP() + ":" + email
+	key := "rate:login-account:" + email
 	if !helpers.Allow(c.Request.Context(), ctl.rdb, key, loginAttemptLimit, loginAttemptWindow) {
 		helpers.TooManyRequests(c, loginAttemptWindow)
 		return
