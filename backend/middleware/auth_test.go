@@ -23,7 +23,7 @@ func TestAdminRoute(t *testing.T) {
 	}
 
 	r := gin.New()
-	r.GET("/admin", RequireAuth(secret), RequireRole(model.RoleAdmin), func(c *gin.Context) {
+	r.GET("/admin", RequireAuth(secret, nil), RequireRole(model.RoleAdmin), func(c *gin.Context) {
 		c.Status(http.StatusOK)
 	})
 

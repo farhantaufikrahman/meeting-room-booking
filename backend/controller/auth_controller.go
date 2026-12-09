@@ -150,3 +150,13 @@ func (ctl *AuthController) Me(c *gin.Context) {
 
 	helpers.Success(c, http.StatusOK, "Profile retrieved successfully.", toUserResponse(user))
 }
+
+func (ctl *AuthController) Logout(c *gin.Context) {
+	token := c.GetString(middleware.ContextToken)
+	expiresAt := c.GetTime(middleware.ContextExpiry)
+	if err := helpers.RevokeToken(c.Request.Context(), ctl.rdb, token, expiresAt); err != nil {
+		helpers.InternalError(c, "logout: revoke token", err)
+		return
+	}
+	helpers.Success(c, http.StatusOK, "Logged out successfully.", nil)
+}

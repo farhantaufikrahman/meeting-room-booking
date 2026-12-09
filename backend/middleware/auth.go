@@ -6,14 +6,17 @@ import (
 
 	"github.com/farhantaufikrahman/meeting-room-booking/backend/helpers"
 	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
 )
 
 const (
 	ContextUserID = "user_id"
 	ContextRole   = "role"
+	ContextToken  = "token"
+	ContextExpiry = "token_expiry"
 )
 
-func RequireAuth(secret string) gin.HandlerFunc {
+func RequireAuth(secret string, rdb *redis.Client) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		token, ok := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
 		if !ok {
@@ -22,13 +25,15 @@ func RequireAuth(secret string) gin.HandlerFunc {
 		}
 
 		claims, err := helpers.ParseToken(secret, token)
-		if err != nil {
+		if err != nil || helpers.IsTokenRevoked(c.Request.Context(), rdb, token) {
 			helpers.Unauthorized(c)
 			return
 		}
 
 		c.Set(ContextUserID, claims.UserID)
 		c.Set(ContextRole, claims.Role)
+		c.Set(ContextToken, token)
+		c.Set(ContextExpiry, claims.ExpiresAt.Time)
 		c.Next()
 	}
 }
